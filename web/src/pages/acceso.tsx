@@ -9,14 +9,15 @@ import { MOTIVO, salir } from '../ui/inactividad.tsx';
 
 type Modo = 'entrar' | 'inicial' | 'restablecer' | 'olvido' | 'estrenar';
 const CORREO: Campo = { n: 'correo', e: 'Correo', t: 'correo', auto: 'username', max: 200 };
+const USUARIO: Campo = { n: 'usuario', e: 'Usuario', t: 'texto', auto: 'username', max: 200 };
 const NUEVA: Campo = { n: 'clave', e: 'Contraseña', t: 'clave', auto: 'new-password' };
 export const CONFIRMAR: Campo = { n: 'confirmar', e: 'Confirmar contraseña', t: 'clave', auto: 'new-password', igualA: 'clave' };
 const TEXTOS: Record<Modo, { titulo: string; bajada: string; boton: string; campos: Campo[] }> = {
-  entrar: { titulo: 'Entrar', bajada: 'Use el correo con el que su empresa lo registró.', boton: 'Entrar', campos: [CORREO, { n: 'clave', e: 'Contraseña', t: 'clave', auto: 'current-password' }] },
+  entrar: { titulo: 'Entrar', bajada: 'Use el usuario que le llegó por correo.', boton: 'Entrar', campos: [USUARIO, { n: 'clave', e: 'Contraseña', t: 'clave', auto: 'current-password' }] },
   inicial: { titulo: 'Configurar el sistema', bajada: 'Esta primera cuenta será la del superadministrador, que crea las empresas.', boton: 'Crear superadministrador', campos: [{ n: 'codigo', e: 'Código inicial', t: 'texto', ayuda: 'Aparece en la ventana donde inició el servidor.' }, { n: 'nombre', e: 'Nombre', t: 'texto', max: 80, auto: 'name' }, CORREO, NUEVA, CONFIRMAR] },
   restablecer: { titulo: 'Ponga su contraseña', bajada: 'El enlace sirve una sola vez.', boton: 'Guardar contraseña', campos: [{ ...NUEVA, e: 'Contraseña nueva' }, CONFIRMAR] },
   estrenar: { titulo: 'Ponga su contraseña', bajada: 'Entró con una contraseña temporal. Escoja la suya para continuar.', boton: 'Guardar y entrar', campos: [{ ...NUEVA, e: 'Contraseña nueva' }, CONFIRMAR] },
-  olvido: { titulo: '¿Olvidó su contraseña?', bajada: 'Escriba el correo de su cuenta y le enviaremos un enlace para poner una nueva.', boton: 'Enviar enlace', campos: [CORREO] },
+  olvido: { titulo: '¿Olvidó su contraseña?', bajada: 'Escriba su usuario o su correo. Le enviaremos un enlace al correo registrado para poner una nueva.', boton: 'Enviar enlace', campos: [{ ...USUARIO, e: 'Usuario o correo' }] },
 };
 
 export function Acceso({ estado }: { estado: Estado }) {
@@ -49,7 +50,7 @@ export function Acceso({ estado }: { estado: Estado }) {
           {mensaje && <p className="nota-ok" role="status">{mensaje}</p>}
           {enviar.error && <p className="nota-error" role="alert">{enviar.error.message}</p>}
           {estado.usuario && !estado.usuario.temporal && mensaje ? <a className="boton primario" href="/">Continuar</a> : <>
-            <Formulario key={modo} campos={t.campos} inicial={{ codigo: secreto, nombre: '', correo: '', clave: '', confirmar: '' }} boton={t.boton} ocupado={enviar.isPending}
+            <Formulario key={modo} campos={t.campos} inicial={{ codigo: secreto, nombre: '', usuario: '', correo: '', clave: '', confirmar: '' }} boton={t.boton} ocupado={enviar.isPending}
               guardar={(v) => { setMensaje(''); enviar.mutate(Object.fromEntries(t.campos.map((c) => [c.n, v[c.n]]))); }} />
             {modo === 'entrar' && <p className="cambio"><button type="button" className="enlace" onClick={() => cambiar('olvido')}>¿Olvidó su contraseña?</button></p>}
             {modo === 'olvido' && <p className="cambio">¿Ya la recordó? <button type="button" className="enlace" onClick={() => cambiar('entrar')}>Entrar</button></p>}

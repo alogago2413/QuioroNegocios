@@ -38,7 +38,7 @@ function Datos() {
       { n: 'cobra_iva', e: 'Cobra IVA', t: 'si', ayuda: 'Los precios que escriba ya lo incluyen y la factura lo muestra aparte.' }, { n: 'vende_sin_existencia', e: 'Vender aunque el inventario diga que no hay', t: 'si', ayuda: 'La existencia queda en negativo hasta que registre la compra.' }]}
     guardar={(v) => accion.mutate({ ruta: '/empresa', metodo: 'PUT', cuerpo: v, listo: 'Datos guardados' })} /></section><Logo /></>;
 }
-function Gente() { const { usuario } = usarNegocio(); const { data, error } = usar<Persona[]>('/empresa/usuarios'); return data ? <Usuarios lista={data} base="/empresa/usuarios" yo={usuario.id} /> : <Carga error={error} />; }
+function Gente() { const { usuario, empresa } = usarNegocio(); const { data, error } = usar<Persona[]>('/empresa/usuarios'); return data ? <Usuarios lista={data} empresa={empresa.nombre} base="/empresa/usuarios" yo={usuario.id} /> : <Carga error={error} />; }
 function Bitacora() { const { data, error } = usar<AccionBitacora[]>('/empresa/bitacora'); return data ? <section className="panel"><h2>Bitácora</h2><p className="suave">Anulaciones, ajustes y cambios importantes.</p>{data.length ? <ListaBitacora lista={data} /> : <Vacio titulo="Todavía no hay nada" />}</section> : <Carga error={error} />; }
 
 export default function MiEmpresa() {

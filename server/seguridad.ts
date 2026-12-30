@@ -8,7 +8,7 @@ import { ErrorApi } from './errores.ts';
 import { INACTIVIDAD } from '../shared/sesion.ts';
 import type { Rol } from '../shared/negocio.ts';
 
-export interface Usuario { id: number; correo: string; nombre: string; rol: Rol | 'superadmin'; estado: 'activo' | 'bloqueado'; empresa_id: number | null; /** 1 si entró con una contraseña temporal y todavía no pone la suya. */ temporal?: number }
+export interface Usuario { id: number; /** Con qué entra. Vacío si entra con su correo. */ usuario: string; correo: string; nombre: string; rol: Rol | 'superadmin'; estado: 'activo' | 'bloqueado'; empresa_id: number | null; /** 1 si entró con una contraseña temporal y todavía no pone la suya. */ temporal?: number }
 /** `empresa` es la de la sesión: toda consulta de datos se limita a ella y nunca se toma de la solicitud. */
 export type Entorno = { Variables: { usuario: Usuario; sesion: string; empresa: number } };
 
@@ -56,7 +56,7 @@ export async function usuarioDeSesion(c: Context): Promise<{ usuario: Usuario; s
   if (!token) return null;
   const sesion = huella(token);
   const usuario = await db.uno<Usuario>(
-    `SELECT u.id, u.correo, u.nombre, u.rol, u.estado, u.empresa_id, u.clave_temporal > 0 temporal FROM sesiones s JOIN usuarios u ON u.id = s.user_id LEFT JOIN empresas e ON e.id = u.empresa_id
+    `SELECT u.id, u.usuario, u.correo, u.nombre, u.rol, u.estado, u.empresa_id, u.clave_temporal > 0 temporal FROM sesiones s JOIN usuarios u ON u.id = s.user_id LEFT JOIN empresas e ON e.id = u.empresa_id
      WHERE s.token_hash = ? AND s.vence BETWEEN ? AND ? AND u.estado = 'activo' AND (e.id IS NULL OR e.estado = 'activa')`, [sesion, Date.now(), Date.now() + INACTIVIDAD + 60_000]); // el minuto es por si los relojes de dos servidores difieren
   return usuario ? { usuario, sesion } : null;
 }
@@ -127,5 +127,6 @@ export async function limpiarVencidos(): Promise<void> {
 }
 
 /** Con `empresa`, la acción queda en la bitácora de esa empresa; sin ella, en la del superadministrador. */
-export const auditar = (q: Pick<Consultas, 'correr'>, u: Pick<Usuario, 'correo' | 'empresa_id'>, accion: string, detalle = '') =>
-  q.correr('INSERT INTO auditoria (empresa_id, fecha, actor, accion, detalle) VALUES (?, ?, ?, ?, ?)', [u.empresa_id, new Date().toISOString(), u.correo, accion, detalle]);
+export const identidad = (u: { usuario?: string; correo: string }): string => u.usuario || u.correo;
+export const auditar = (q: Pick<Consultas, 'correr'>, u: Pick<Usuario, 'correo' | 'empresa_id'> & { usuario?: string }, accion: string, detalle = '') =>
+  q.correr('INSERT INTO auditoria (empresa_id, fecha, actor, accion, detalle) VALUES (?, ?, ?, ?, ?)', [u.empresa_id, new Date().toISOString(), identidad(u), accion, detalle]);

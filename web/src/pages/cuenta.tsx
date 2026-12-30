@@ -22,7 +22,7 @@ export default function Cuenta({ usuario }: { usuario: Usuario }) {
   const [n, setN] = useState(0); // al cambiarla, el formulario vuelve a quedar vacío
   return (
     <>
-      <Encabezado titulo="Mi cuenta" bajada={`${usuario.correo}, ${usuario.rol === 'superadmin' ? 'Superadministrador' : ROLES[usuario.rol as Rol]}`}><button type="button" className="boton texto-peligro" onClick={() => salir()}><LogOut size={16} aria-hidden />Salir</button></Encabezado>
+      <Encabezado titulo="Mi cuenta" bajada={`${usuario.usuario || usuario.correo}, ${usuario.rol === 'superadmin' ? 'Superadministrador' : ROLES[usuario.rol as Rol]}`}><button type="button" className="boton texto-peligro" onClick={() => salir()}><LogOut size={16} aria-hidden />Salir</button></Encabezado>
       <div className="dos iguales"><div className="pila">
         <section className="panel"><h2>Nombre</h2><Formulario key={usuario.nombre} boton="Guardar" ocupado={accion.isPending} inicial={{ nombre: usuario.nombre }} campos={[{ n: 'nombre', e: 'Nombre', t: 'texto', max: 80, ayuda: 'Aparece en las facturas y recibos que usted hace.' }]} guardar={(v) => accion.mutate({ ruta: '/acceso/perfil', metodo: 'PUT', cuerpo: v, listo: 'Nombre guardado' })} /></section>
         <Apariencia /></div>

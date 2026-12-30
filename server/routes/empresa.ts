@@ -1,10 +1,10 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { correoOpcional, opcional, si, texto } from '../campos.ts';
-import { db, transaccion } from '../db.ts';
+import { db } from '../db.ts';
 import { ErrorApi, idDe, leerCuerpo } from '../errores.ts';
 import { auditar, permitir, type Entorno } from '../seguridad.ts';
-import { cambiarUsuario, crearTemporal, entregarTemporal, insertarUsuario, renovarTemporal, usuarioCambios, usuarioDe, usuarioNuevo, usuariosDe } from '../usuarios.ts';
+import { agregarUsuario, cambiarUsuario, renovarTemporal, usuarioCambios, usuarioDe, usuarioNuevo, usuariosDe } from '../usuarios.ts';
 
 /** Datos, usuarios y bitácora de la propia empresa. Solo para su administrador. */
 export const empresa = new Hono<Entorno>();
@@ -36,10 +36,7 @@ const nombreEmpresa = async (id: number) => (await db.uno<{ nombre: string }>('S
 empresa.get('/usuarios', async (c) => c.json(await usuariosDe(c.get('empresa'))));
 empresa.post('/usuarios', async (c) => {
   const e = c.get('empresa');
-  const d = await leerCuerpo(c, usuarioNuevo);
-  const temporal = await crearTemporal(c.get('usuario'));
-  const id = await transaccion(async (t) => { const n = await insertarUsuario(t, e, d, temporal); await auditar(t, c.get('usuario'), 'Creó un usuario', d.correo); return n; });
-  return c.json(await entregarTemporal(id, d.correo, await nombreEmpresa(e), temporal.clave), 201);
+  return c.json(await agregarUsuario(c.get('usuario'), { id: e, nombre: await nombreEmpresa(e) }, await leerCuerpo(c, usuarioNuevo)), 201);
 });
 empresa.put('/usuarios/:id', async (c) => {
   await cambiarUsuario(c.get('usuario'), await usuarioDe(c.get('empresa'), idDe(c)), await leerCuerpo(c, usuarioCambios));
