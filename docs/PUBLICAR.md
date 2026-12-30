@@ -17,10 +17,10 @@ Use una base propia: no comparta la de Caudal Finanzas.
 | `DATABASE_URL` | `file:./data/negocios.db`, o la dirección `libsql://…` de Turso. También sirve `TURSO_DATABASE_URL` |
 | `DATABASE_AUTH_TOKEN` | Solo con Turso. Es un secreto. También sirve `TURSO_AUTH_TOKEN` |
 | `CODIGO_INICIAL` | Texto aleatorio de 16 caracteres o más para crear al superadministrador donde no se ve la consola, como en Vercel. Es un secreto |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Opcionales, para enviar los enlaces de contraseña por correo. `SMTP_PASS` es un secreto |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Para enviar las contraseñas temporales y la recuperación. Con Gmail, `SMTP_PASS` es una contraseña de aplicación. `SMTP_PASS` es un secreto |
 | `TRUST_PROXY` | `1` solo detrás de un proxy que usted controla o el del servicio |
 
-Sin correo, los enlaces de contraseña se copian y se entregan a mano, y **¿Olvidó su contraseña?** no se ofrece. Conviene configurarlo: sin él, un superadministrador que olvide la suya no puede recuperarla desde la pantalla.
+Sin correo, la contraseña temporal se muestra una vez para entregarla a mano, y **¿Olvidó su contraseña?** indica a quién acudir. Conviene configurarlo: sin él, un superadministrador que olvide la suya no puede recuperarla desde la pantalla.
 
 ## Vercel con Turso
 

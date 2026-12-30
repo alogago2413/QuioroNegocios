@@ -28,7 +28,12 @@ Las opciones van en un archivo `.env`; la lista está en [Variables de entorno](
 
 ## Empresas y usuarios
 
-Nadie se registra solo. El superadministrador crea la empresa y a su primer administrador, y le entrega un enlace para que ponga su contraseña. Ese administrador agrega a los demás.
+Nadie se registra solo. El superadministrador crea la empresa y a su primer administrador. Ese administrador agrega a los demás.
+
+- A cada persona le llega por correo una **contraseña temporal** que vence en 3 días. Al entrar con ella, el sistema le exige poner la suya antes de ver nada.
+- Quien crea al usuario solo ve la temporal si el correo no se pudo enviar, para entregarla a mano.
+- **¿Olvidó su contraseña?** envía un enlace de un solo uso que vence en 1 hora. Necesita el [correo configurado](docs/PUBLICAR.md#variables-de-entorno).
+- En **Usuarios → Gestionar** se puede enviar otra contraseña temporal. La anterior deja de servir y se cierran sus sesiones.
 
 | Rol | Qué puede hacer |
 | --- | --- |
