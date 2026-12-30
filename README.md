@@ -26,10 +26,15 @@ El enlace inicial cambia en cada arranque y deja de existir al crear la cuenta.
 
 Las opciones van en un archivo `.env`; la lista está en [Variables de entorno](docs/PUBLICAR.md#variables-de-entorno). `.env` y `data/` están en `.gitignore`: no los suba a un repositorio.
 
+## Ventas a crédito
+
+Se indica en cuántas **semanas, quincenas o meses** paga el cliente, y el sistema arma el plan con la fecha y el monto de cada pago. Las quincenas son dos por mes: del 15 pasa al 30 o al último día. Un abono cubre primero el pago que vence antes, aunque sea de otra factura.
+
 ## Empresas y usuarios
 
-Nadie se registra solo. El superadministrador crea la empresa y a su primer administrador. Ese administrador agrega a los demás.
+Nadie se registra solo. El superadministrador crea la empresa y después le agrega usuarios, cada uno con su nombre, rol y correo. Quien tenga el rol de administrador puede agregar a los demás.
 
+- Cada persona entra con un **usuario** `nombre.apellido.empresa`, por ejemplo `adriana.garita.garlishop`. El sistema lo arma solo y, si ya existe, le agrega un número. El correo se usa para enviarle sus datos y para recuperar la contraseña. El superadministrador entra con su correo.
 - A cada persona le llega por correo una **contraseña temporal** que vence en 3 días. Al entrar con ella, el sistema le exige poner la suya antes de ver nada.
 - Quien crea al usuario solo ve la temporal si el correo no se pudo enviar, para entregarla a mano.
 - **¿Olvidó su contraseña?** envía un enlace de un solo uso que vence en 1 hora. Necesita el [correo configurado](docs/PUBLICAR.md#variables-de-entorno).
