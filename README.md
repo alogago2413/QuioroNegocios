@@ -54,13 +54,15 @@ Nadie se registra solo. El superadministrador crea la empresa y después le agre
 
 ## Cómo funciona
 
-- **Facturar.** Busque el producto por nombre o lea su código de barras. Puede ser de contado o a crédito, con prima y en uno o varios pagos.
-- **Precios.** Incluyen el IVA; la factura muestra cuánto es. La tarifa es la del producto.
+- **Productos.** Cada uno pertenece a una **categoría**, que hay que crear antes. El código lo pone el sistema con las letras de la categoría y su número: en Bebidas, `BEB-0001`. Si pasa a otra categoría recibe un código nuevo; las facturas ya hechas conservan el anterior. El código de barras va aparte y es opcional.
+- **Costo y ganancia.** Al escribir el costo y el porcentaje de ganancia, el sistema calcula el precio final. También funciona al revés.
+- **Facturar.** Toque el producto en la lista, búsquelo por nombre o lea su código de barras. Puede ser de contado o a crédito, con prima y en uno o varios pagos.
+- **IVA.** El precio final lo incluye y la factura lo muestra aparte. En cada producto se escoge si se calcula y con cuál tarifa. En **Mi empresa** se puede apagar para todo el negocio.
 - **Por cobrar.** Muestra quién debe, cuánto y qué está atrasado. El abono se aplica primero a lo que vence antes y genera un recibo.
 - **Límite de crédito.** Es opcional por cliente. Si tiene uno, no se le puede vender a crédito por encima.
 - **Compras.** Al guardarlas, los productos entran al inventario y el costo se promedia con lo que ya había.
 - **Inventario.** Cada entrada y salida queda registrada con su motivo. Los productos por acabarse salen en el resumen.
-- **Caja del día.** Es el dinero que de verdad entró y salió. Lo vendido a crédito no cuenta hasta que se cobra.
+- **Caja del día.** Es opcional: se activa en **Mi empresa**. Es el dinero que de verdad entró y salió. Lo vendido a crédito no cuenta hasta que se cobra.
 - **Reportes.** La ganancia es lo vendido sin IVA, menos el costo y los gastos, más otros ingresos. El cuadro de IVA es una guía para su contador, no una declaración.
 - **Anular.** Las facturas, compras y recibos no se borran: se anulan con un motivo y conservan su número.
 - **Excel.** En Reportes se descargan los datos en CSV.
