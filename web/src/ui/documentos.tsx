@@ -1,12 +1,16 @@
 // Cada documento se pide completo y se muestra en el mismo visor. El generador de PDF se carga solo al usarlo.
 import { pedir } from '../api.ts';
 import { usarNegocio } from '../contexto.ts';
-import type { ClienteDetalle, Recibo, Venta } from '../tipos.ts';
+import type { ClienteDetalle, Cotizacion, Recibo, Venta } from '../tipos.ts';
 import { CompartirPdf } from './compartir-pdf.tsx';
 
 export function VerFactura({ id, numero, cerrar }: { id: number; numero: string; cerrar: () => void }) {
   const { empresa } = usarNegocio();
   return <CompartirPdf titulo={`Factura ${numero}`} cerrar={cerrar} preparar={async () => { const [m, v] = await Promise.all([import('../pdf.ts'), pedir<Venta>(`/ventas/${id}`)]); return m.pdfFactura(v, empresa); }} />;
+}
+export function VerCotizacion({ q, cerrar }: { q: Cotizacion; cerrar: () => void }) {
+  const { empresa } = usarNegocio();
+  return <CompartirPdf titulo={`Cotización ${q.numero}`} cerrar={cerrar} preparar={async () => (await import('../pdf.ts')).pdfCotizacion(q, empresa)} />;
 }
 export function VerRecibo({ id, cerrar }: { id: number; cerrar: () => void }) {
   const { empresa } = usarNegocio();

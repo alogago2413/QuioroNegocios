@@ -1,13 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router';
 import {
-  Banknote, Building2, ChartNoAxesColumn, CircleUserRound, HandCoins, House, LogOut, MapPin, Menu, Package, PanelLeftClose, PanelLeftOpen, Plus, ReceiptText, ScrollText, ShoppingCart, Store, Tags, Truck, Users, Wallet, X, CalendarClock, type LucideIcon,
+  Banknote, Building2, ChartNoAxesColumn, CircleUserRound, FileText, HandCoins, House, LogOut, MapPin, Menu, Package, PanelLeftClose, PanelLeftOpen, Plus, ReceiptText, ScrollText, ShoppingCart, Store, Tags, Truck, Users, Wallet, X, CalendarClock, type LucideIcon,
 } from 'lucide-react';
 import type { Empresa, Usuario } from './tipos.ts';
 import { Inactividad, salir } from './ui/inactividad.tsx';
 
 type Enlace = [string, string, LucideIcon];
-const VENTAS: Enlace[] = [['/', 'Resumen', House], ['/ventas', 'Facturas', ReceiptText], ['/por-cobrar', 'Por cobrar', HandCoins], ['/clientes', 'Clientes', Users]];
+const VENTAS: Enlace[] = [['/', 'Resumen', House], ['/ventas', 'Facturas', ReceiptText], ['/cotizaciones', 'Cotizaciones', FileText], ['/por-cobrar', 'Por cobrar', HandCoins], ['/clientes', 'Clientes', Users]];
 const PRODUCTOS: Enlace = ['/productos', 'Productos', Package];
 const COMPRAS: Enlace[] = [['/categorias', 'Categorías', Tags], ['/compras', 'Compras', ShoppingCart], ['/proveedores', 'Proveedores', Truck]];
 const DINERO: Enlace[] = [['/gastos', 'Gastos e ingresos', Wallet], ['/por-pagar', 'Por pagar', CalendarClock], ['/caja', 'Caja del día', Banknote], ['/reportes', 'Reportes', ChartNoAxesColumn]];

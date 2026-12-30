@@ -25,6 +25,8 @@ export function Fechas({ valor, cambiar }: { valor: Rango; cambiar: (r: Rango) =
     <div className="acciones"><CampoFecha aria-label="Desde" required valor={valor.desde} cambiar={(desde) => desde && cambiar({ desde, hasta: valor.hasta < desde ? desde : valor.hasta })} /><span>a</span><CampoFecha aria-label="Hasta" required valor={valor.hasta} cambiar={(hasta) => hasta && cambiar({ hasta, desde: valor.desde > hasta ? hasta : valor.desde })} /></div></div>;
 }
 export const EstadoVenta = ({ v }: { v: { tipo: string; saldo: number; anulada: string; vencido?: number } }) => (v.anulada ? <span className="estado" data-estado="excedido">Anulada</span> : v.vencido ? <span className="estado" data-estado="excedido">Atrasada</span> : v.saldo ? <span className="estado" data-estado="parcial">Debe</span> : <span className="estado" data-estado="hecho">{v.tipo === 'credito' ? 'Pagada' : 'Contado'}</span>);
+const COTIZACION = { pendiente: ['parcial', 'Pendiente'], facturada: ['hecho', 'Facturada'], vencida: ['excedido', 'Vencida'] } as const;
+export const EstadoCotizacion = ({ e }: { e: keyof typeof COTIZACION }) => <span className="estado" data-estado={COTIZACION[e][0]}>{COTIZACION[e][1]}</span>;
 export const Vence = ({ fecha }: { fecha: string | null }) => (!fecha ? <>Sin fecha</> : fecha < hoy() ? <span className="negativo">Venció el {fechaTexto(fecha)}</span> : <>{fecha === hoy() ? 'Vence hoy' : `Vence el ${fechaTexto(fecha)}`}</>);
 /** Lista de barras con su monto, para comparar de un vistazo. */
 export function Barras({ datos, vacio }: { datos: { nombre: string; total: number; detalle?: string }[]; vacio: string }) {
@@ -32,10 +34,10 @@ export function Barras({ datos, vacio }: { datos: { nombre: string; total: numbe
   return datos.length ? <ul className="barras">{datos.map((d) => <li key={d.nombre}><div><span>{d.nombre || 'Sin categoría'}{d.detalle && <small> {d.detalle}</small>}</span><Dinero v={d.total} /></div><Barra valor={d.total} total={mayor} /></li>)}</ul> : <p className="suave">{vacio}</p>;
 }
 
-export function EditorCliente({ cliente, cerrar, listo }: { cliente?: Cliente; cerrar: () => void; listo?: (id: number) => void }) {
+export function EditorCliente({ cliente, nombre = '', cerrar, listo }: { cliente?: Cliente; /** Lo que ya se escribió, para no repetirlo. */ nombre?: string; cerrar: () => void; listo?: (id: number) => void }) {
   const { admin } = usarNegocio();
   const accion = usarAccion();
-  const x = cliente ?? { nombre: '', cedula: '', telefono: '', correo: '', direccion: '', limite: 0, nota: '', activo: 1 };
+  const x = cliente ?? { nombre, cedula: '', telefono: '', correo: '', direccion: '', limite: 0, nota: '', activo: 1 };
   return <Ventana titulo={cliente ? 'Editar cliente' : 'Cliente nuevo'} cerrar={cerrar}><Formulario cerrar={cerrar} ocupado={accion.isPending} boton="Guardar"
     campos={[{ n: 'nombre', e: 'Nombre', t: 'texto' }, { n: 'telefono', e: 'Teléfono', t: 'texto', max: 30, opcional: true, media: true }, { n: 'cedula', e: 'Cédula', t: 'texto', max: 30, opcional: true, media: true }, { n: 'correo', e: 'Correo', t: 'correo', max: 200, opcional: true }, { n: 'direccion', e: 'Dirección', t: 'texto', max: 200, opcional: true },
       { n: 'limite', e: 'Límite de crédito', t: 'monto', opcional: true, si: () => admin, ayuda: 'Lo más que puede deber. En blanco, sin límite.' }, { n: 'nota', e: 'Nota', t: 'nota', opcional: true }, { n: 'activo', e: 'Activo', t: 'si', ayuda: 'Desactivado no aparece al facturar.', si: () => Boolean(cliente) }]}

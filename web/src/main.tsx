@@ -23,6 +23,8 @@ const Inicio = lazy(() => import('./pages/inicio.tsx'));
 const Facturar = lazy(() => import('./pages/facturar.tsx'));
 const Ventas = lazy(() => import('./pages/ventas.tsx'));
 const Venta = lazy(() => import('./pages/venta.tsx'));
+const Cotizaciones = lazy(() => import('./pages/cotizaciones.tsx'));
+const Cotizacion = lazy(() => import('./pages/cotizacion.tsx'));
 const PorCobrar = lazy(() => import('./pages/por-cobrar.tsx'));
 const Clientes = lazy(() => import('./pages/clientes.tsx'));
 const Cliente = lazy(() => import('./pages/cliente.tsx'));
@@ -65,6 +67,8 @@ function App() {
       {vende && <Route path="/facturar" element={<Facturar />} />}
       <Route path="/ventas" element={<Ventas />} />
       <Route path="/ventas/:id" element={<Venta />} />
+      <Route path="/cotizaciones" element={<Cotizaciones />} />
+      <Route path="/cotizaciones/:id" element={<Cotizacion />} />
       <Route path="/por-cobrar" element={<PorCobrar />} />
       <Route path="/clientes" element={<Clientes />} />
       <Route path="/clientes/:id" element={<Cliente />} />

@@ -68,7 +68,7 @@ productos.delete('/:id', permitir('admin'), async (c) => {
   const id = idDe(c);
   await transaccion(async (t) => {
     const p = await obtener<Producto>(t, 'productos', e, id);
-    if (await t.uno('SELECT 1 x FROM venta_lineas WHERE producto_id = ? UNION ALL SELECT 1 FROM compra_lineas WHERE producto_id = ? LIMIT 1', [id, id])) throw new ErrorApi(409, 'Ya tiene ventas o compras. Edítelo y desactívelo para que no aparezca al facturar.');
+    if (await t.uno('SELECT 1 x FROM venta_lineas WHERE producto_id = ? UNION ALL SELECT 1 FROM compra_lineas WHERE producto_id = ? UNION ALL SELECT 1 FROM cotizacion_lineas WHERE producto_id = ? LIMIT 1', [id, id, id])) throw new ErrorApi(409, 'Ya tiene ventas, compras o cotizaciones. Edítelo y desactívelo para que no aparezca al facturar.');
     await t.correr('DELETE FROM movimientos WHERE producto_id = ? AND empresa_id = ?', [id, e]);
     await t.correr('DELETE FROM productos WHERE id = ? AND empresa_id = ?', [id, e]);
     await auditar(t, c.get('usuario'), 'Borró un producto', p.nombre);

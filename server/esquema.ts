@@ -130,7 +130,21 @@ export const MIGRACIONES: string[][] = [[
   'CREATE INDEX ix_productos_categoria ON productos(categoria_id)',
   // La caja del día es opcional: cada empresa decide si la usa.
   'ALTER TABLE empresas ADD COLUMN usa_caja INTEGER NOT NULL DEFAULT 0',
+], [
+  // Cotizaciones: no mueven inventario ni dinero. Al facturarlas guardan con qué factura quedaron.
+  'ALTER TABLE empresas ADD COLUMN sig_cotizacion INTEGER NOT NULL DEFAULT 1',
+  `CREATE TABLE cotizaciones (
+    ${id}, ${empresa}, numero TEXT NOT NULL, llave TEXT NOT NULL, cliente_id INTEGER REFERENCES clientes(id) ON DELETE SET NULL, cliente TEXT NOT NULL, fecha TEXT NOT NULL, vence TEXT NOT NULL,
+    subtotal INTEGER NOT NULL, descuento INTEGER NOT NULL, impuesto INTEGER NOT NULL, total INTEGER NOT NULL, nota TEXT NOT NULL DEFAULT '', venta_id INTEGER REFERENCES ventas(id) ON DELETE SET NULL, usuario TEXT NOT NULL,
+    UNIQUE (empresa_id, numero), UNIQUE (empresa_id, llave))`,
+  'CREATE INDEX ix_cotizaciones_cliente ON cotizaciones(cliente_id)',
+  'CREATE INDEX ix_cotizaciones_venta ON cotizaciones(venta_id)',
+  `CREATE TABLE cotizacion_lineas (
+    ${id}, ${empresa}, cotizacion_id INTEGER NOT NULL REFERENCES cotizaciones(id) ON DELETE CASCADE, producto_id INTEGER NOT NULL REFERENCES productos(id), codigo TEXT NOT NULL, nombre TEXT NOT NULL, unidad TEXT NOT NULL,
+    cantidad INTEGER NOT NULL, precio INTEGER NOT NULL, descuento INTEGER NOT NULL, tasa INTEGER NOT NULL, impuesto INTEGER NOT NULL, total INTEGER NOT NULL)`,
+  'CREATE INDEX ix_cotizacion_lineas ON cotizacion_lineas(cotizacion_id)',
+  'CREATE INDEX ix_cotizacion_lineas_producto ON cotizacion_lineas(producto_id)',
 ]];
 
 /** Todo lo de una empresa, en el orden en que se puede borrar. */
-export const TABLAS_EMPRESA = ['movimientos', 'cobros', 'recibos', 'cuotas', 'venta_lineas', 'ventas', 'pagos', 'compra_lineas', 'compras', 'gastos', 'productos', 'categorias', 'clientes', 'proveedores', 'auditoria'];
+export const TABLAS_EMPRESA = ['cotizacion_lineas', 'cotizaciones', 'movimientos', 'cobros', 'recibos', 'cuotas', 'venta_lineas', 'ventas', 'pagos', 'compra_lineas', 'compras', 'gastos', 'productos', 'categorias', 'clientes', 'proveedores', 'auditoria'];

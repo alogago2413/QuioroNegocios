@@ -7,7 +7,7 @@ import { fechaLarga, hoy } from '../../shared/fechas.ts';
 import { MARCA, LOGO } from '../../shared/marca.ts';
 import { MEDIOS, nombreTasa, plazo } from '../../shared/negocio.ts';
 import { fechaTexto } from './contexto.ts';
-import type { ClienteDetalle, Empresa, Recibo, Venta } from './tipos.ts';
+import type { ClienteDetalle, Cotizacion, Empresa, Recibo, Venta } from './tipos.ts';
 
 const TINTA = '#12262d', LINEA = '#d9e2e4', SUAVE = '#5b6f77', FONDO = '#eef4f4', OSCURO = '#24414a', ACENTO = '#0b7a75', ROJO = '#b3341f';
 const INTERNO = 'Comprobante interno. No es un comprobante electrónico del Ministerio de Hacienda.';
@@ -44,32 +44,50 @@ const membrete = (e: Empresa, documento: string, numero: string, abajo: string):
 });
 const anulado = (motivo: string): Content => ({ table: { widths: ['*'], body: [[{ text: `ANULADA${motivo ? `. ${motivo}` : ''}`, bold: true, color: ROJO, alignment: 'center', fillColor: '#fdeaee', margin: [0, 5, 0, 5] }]] }, layout: 'noBorders', margin: [0, 0, 0, 12] });
 
-export function pdfFactura(v: Venta, e: Empresa): Promise<Blob> {
-  const dato = (rot: string, valor: string): Content => ({ stack: [{ text: rot, color: SUAVE, fontSize: 8.5 }, { text: valor, margin: [0, 2, 0, 0] }] });
-  const c = v.contacto;
+type Vendido = Pick<Cotizacion, 'subtotal' | 'descuento' | 'impuesto' | 'total' | 'cliente' | 'contacto' | 'lineas'>;
+const dato = (rot: string, valor: string): Content => ({ stack: [{ text: rot, color: SUAVE, fontSize: 8.5 }, { text: valor, margin: [0, 2, 0, 0] }] });
+const datosCliente = ({ cliente, contacto: c }: Vendido) => renglones([cliente, c?.cedula ? `Cédula ${c.cedula}` : '', c?.telefono ?? '', c?.direccion ?? '']);
+const fichas = (...x: Content[]): Content => ({ table: { widths: ['*', 130, 130], body: [x.map((y) => ({ ...(y as object), fillColor: FONDO, margin: [8, 7, 8, 7] })) as TableCell[]] }, layout: 'noBorders', margin: [0, 0, 0, 14] });
+const sumas = (v: Vendido): TableCell[][] => [
+  ...(v.descuento > 0 ? [[{ text: 'Descuento ya aplicado' }, num(v.descuento)]] : []),
+  ...(v.impuesto > 0 ? [[{ text: 'Subtotal sin IVA' }, num(v.subtotal)], [{ text: 'IVA' }, num(v.impuesto)]] : []),
+  [{ text: 'Total en colones', bold: true, fontSize: 12 }, num(v.total, { bold: true, fontSize: 13 })],
+];
+function tablaProductos(v: Vendido): Content {
   const conIva = v.impuesto > 0, conDescuento = v.descuento > 0;
+  return { table: { headerRows: 1, dontBreakRows: true, widths: [58, '*', 72, ...(conDescuento ? [66] : []), ...(conIva ? [40] : []), 82], body: [
+    cabecera(['Cantidad', 'Descripción'], ['Precio', ...(conDescuento ? ['Descuento'] : []), ...(conIva ? ['IVA'] : []), 'Total']),
+    ...v.lineas.map((l): TableCell[] => [{ text: conUnidad(l.cantidad, l.unidad) }, { stack: [{ text: l.nombre }, ...(l.codigo ? [{ text: l.codigo, fontSize: 8, color: SUAVE }] : [])] }, num(l.precio), ...(conDescuento ? [l.descuento ? num(l.descuento) : { text: '' }] : []), ...(conIva ? [{ text: nombreTasa(l.tasa), alignment: 'right' as const, color: SUAVE }] : []), num(l.total)]),
+  ] }, layout: CUADRO, margin: [0, 0, 0, 12] };
+}
+const cierre = (nota: string, conIva: boolean, totales: TableCell[][]): Content => ({ columns: [
+  { width: '*', stack: [...(nota ? [{ text: nota, color: SUAVE }] : []), ...(conIva ? [{ text: 'Los precios incluyen el IVA.', color: SUAVE, fontSize: 8.5, margin: [0, 4, 0, 0] as [number, number, number, number] }] : [])] },
+  { width: 230, table: { widths: ['*', 'auto'], body: totales }, layout: LINEAS },
+], columnGap: 24, margin: [0, 0, 0, 14] });
+
+export function pdfCotizacion(q: Cotizacion, e: Empresa): Promise<Blob> {
+  return crear(`Cotización ${q.numero}`, [
+    membrete(e, 'Cotización', q.numero, fechaLarga(q.fecha)),
+    fichas(dato('Para', datosCliente(q)), dato('Vale hasta', fechaLarga(q.vence)), dato('Atendió', q.usuario)),
+    tablaProductos(q),
+    cierre(q.nota, q.impuesto > 0, sumas(q)),
+    { text: `Precios válidos hasta el ${fechaLarga(q.vence)}. Sujeto a existencias.`, color: SUAVE },
+  ]);
+}
+
+export function pdfFactura(v: Venta, e: Empresa): Promise<Blob> {
+  const conIva = v.impuesto > 0;
   const formas = [...new Set(v.cobros.filter((x) => !x.recibo_id).map((x) => MEDIOS[x.medio]))].join(', ');
   const totales: TableCell[][] = [
-    ...(conDescuento ? [[{ text: 'Descuento ya aplicado' }, num(v.descuento)]] : []),
-    ...(conIva ? [[{ text: 'Subtotal sin IVA' }, num(v.subtotal)], [{ text: 'IVA' }, num(v.impuesto)]] : []),
-    [{ text: 'Total en colones', bold: true, fontSize: 12 }, num(v.total, { bold: true, fontSize: 13 })],
+    ...sumas(v),
     ...(v.tipo === 'credito' && !v.anulada ? [...(v.prima ? [[{ text: 'Prima' }, num(v.prima)]] : []), ...(v.total - v.prima - v.saldo > 0 ? [[{ text: 'Abonado' }, num(v.total - v.prima - v.saldo)]] : []), [{ text: 'Saldo', bold: true }, num(v.saldo, { bold: true, color: v.saldo ? ACENTO : TINTA })]] : []),
   ];
   return crear(`Factura ${v.numero}`, [
     membrete(e, 'Factura', v.numero, `${fechaLarga(v.fecha)}, ${v.hora}`),
     ...(v.anulada ? [anulado(v.motivo)] : []),
-    { table: { widths: ['*', 130, 130], body: [[
-      dato('Cliente', renglones([v.cliente, c?.cedula ? `Cédula ${c.cedula}` : '', c?.telefono ?? '', c?.direccion ?? ''])),
-      dato('Condición', v.tipo === 'credito' ? `Crédito${v.forma && v.forma !== 'unico' && v.cuotas.length ? ` a ${plazo(v.forma, v.cuotas.length)}` : ''}` : `Contado${formas ? `, ${formas.toLowerCase()}` : ''}`), dato('Atendió', v.usuario),
-    ].map((x) => ({ ...(x as object), fillColor: FONDO, margin: [8, 7, 8, 7] })) as TableCell[]] }, layout: 'noBorders', margin: [0, 0, 0, 14] },
-    { table: { headerRows: 1, dontBreakRows: true, widths: [58, '*', 72, ...(conDescuento ? [66] : []), ...(conIva ? [40] : []), 82], body: [
-      cabecera(['Cantidad', 'Descripción'], ['Precio', ...(conDescuento ? ['Descuento'] : []), ...(conIva ? ['IVA'] : []), 'Total']),
-      ...v.lineas.map((l): TableCell[] => [{ text: conUnidad(l.cantidad, l.unidad) }, { stack: [{ text: l.nombre }, ...(l.codigo ? [{ text: l.codigo, fontSize: 8, color: SUAVE }] : [])] }, num(l.precio), ...(conDescuento ? [l.descuento ? num(l.descuento) : { text: '' }] : []), ...(conIva ? [{ text: nombreTasa(l.tasa), alignment: 'right' as const, color: SUAVE }] : []), num(l.total)]),
-    ] }, layout: CUADRO, margin: [0, 0, 0, 12] },
-    { columns: [
-      { width: '*', stack: [...(v.nota ? [{ text: v.nota, color: SUAVE }] : []), ...(conIva ? [{ text: 'Los precios incluyen el IVA.', color: SUAVE, fontSize: 8.5, margin: [0, 4, 0, 0] as [number, number, number, number] }] : [])] },
-      { width: 230, table: { widths: ['*', 'auto'], body: totales }, layout: LINEAS },
-    ], columnGap: 24, margin: [0, 0, 0, 14] },
+    fichas(dato('Cliente', datosCliente(v)), dato('Condición', v.tipo === 'credito' ? `Crédito${v.forma && v.forma !== 'unico' && v.cuotas.length ? ` a ${plazo(v.forma, v.cuotas.length)}` : ''}` : `Contado${formas ? `, ${formas.toLowerCase()}` : ''}`), dato('Atendió', v.usuario)),
+    tablaProductos(v),
+    cierre(v.nota, conIva, totales),
     ...(v.cuotas.length && v.saldo ? [{ unbreakable: true, margin: [0, 0, 0, 14], stack: [subtitulo(v.cuotas.length === 1 ? 'Fecha de pago' : 'Plan de pagos'), { table: { headerRows: 1, widths: [40, '*', 90, 90], body: [cabecera(['Pago', 'Vence'], ['Monto', 'Pendiente']), ...v.cuotas.map((q): TableCell[] => [{ text: String(q.n) }, { text: fechaLarga(q.fecha) }, num(q.monto), num(q.monto - q.pagado)])] }, layout: CUADRO }] } as Content] : []),
     ...(e.como_pagar && v.saldo ? [{ text: [{ text: 'Cómo pagar: ', bold: true }, e.como_pagar], margin: [0, 0, 0, 10] } as Content] : []),
     ...(e.pie ? [{ text: e.pie, alignment: 'center', color: SUAVE, margin: [0, 8, 0, 0] } as Content] : []),

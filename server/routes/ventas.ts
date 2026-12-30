@@ -11,6 +11,7 @@ import { ErrorApi, idDe, leerCuerpo } from '../errores.ts';
 import { mover } from '../inventario.ts';
 import { armarLineas, filaLinea, lineas } from '../lineas.ts';
 import { auditar, permitir, type Entorno } from '../seguridad.ts';
+import { facturaDe } from './cotizaciones.ts';
 
 interface Venta { id: number; numero: string; cliente_id: number | null; cliente: string; fecha: string; tipo: 'contado' | 'credito'; total: number; costo: number; prima: number; saldo: number; anulada: string }
 export const ventas = new Hono<Entorno>();
@@ -39,7 +40,7 @@ ventas.get('/:id', async (c) => {
 
 const nueva = z.object({
   llave, cliente_id: ref.nullable().default(null), fecha: fechaPasada.optional(), tipo: z.enum(['contado', 'credito']), medio, nota: opcional(300), lineas,
-  prima: monto.default(0), forma: z.enum(Object.keys(FORMAS) as [Forma, ...Forma[]]).default('unico'), cuotas: z.number().int().min(1).max(120).default(1), primera: fecha.optional(),
+  prima: monto.default(0), forma: z.enum(Object.keys(FORMAS) as [Forma, ...Forma[]]).default('unico'), cuotas: z.number().int().min(1).max(120).default(1), primera: fecha.optional(), cotizacion_id: ref.nullable().default(null),
 });
 ventas.post('/', permitir('admin', 'vendedor'), async (c) => {
   const e = c.get('empresa');
@@ -49,6 +50,10 @@ ventas.post('/', permitir('admin', 'vendedor'), async (c) => {
   const r = await transaccion(async (t) => {
     const repetida = await t.uno<{ id: number; numero: string }>('SELECT id, numero FROM ventas WHERE empresa_id = ? AND llave = ?', [e, d.llave]);
     if (repetida) return repetida;
+    if (d.cotizacion_id) {
+      await obtener(t, 'cotizaciones', e, d.cotizacion_id);
+      if (await facturaDe(t, d.cotizacion_id)) throw new ErrorApi(409, 'Esa cotización ya se facturó.');
+    }
     const cfg = (await t.uno<{ cobra_iva: number; vende_sin_existencia: number }>('SELECT cobra_iva, vende_sin_existencia FROM empresas WHERE id = ?', [e]))!;
     const x = await armarLineas(t, e, d.lineas.map((l) => ({ ...l, tasa: undefined })), Boolean(cfg.cobra_iva)); // al vender, el IVA es siempre el del producto
     const cliente = d.cliente_id ? await obtener<{ id: number; nombre: string; limite: number; activo: number }>(t, 'clientes', e, d.cliente_id) : null;
@@ -77,6 +82,7 @@ ventas.post('/', permitir('admin', 'vendedor'), async (c) => {
     const entra = credito ? d.prima : x.total;
     if (entra) await insertar(t, 'cobros', e, { venta_id: id, fecha: dia, monto: entra, medio: d.medio });
     if (saldo) for (const q of crearCuotas(saldo, d.forma, d.cuotas, d.primera!)) await insertar(t, 'cuotas', e, { venta_id: id, ...q });
+    if (d.cotizacion_id) await t.correr('UPDATE cotizaciones SET venta_id = ? WHERE id = ? AND empresa_id = ?', [id, d.cotizacion_id, e]);
     return { id, numero };
   });
   return c.json(r, 201);
