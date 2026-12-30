@@ -29,12 +29,8 @@ describe('acceso', () => {
     expect((await new Persona().pedir('POST', '/acceso/registro', { nombre: 'X', correo: 'x@prueba.test', clave, confirmar: clave })).estado).toBeGreaterThanOrEqual(400);
     expect((await new Persona().pedir('POST', '/acceso/inicial', { codigo: 'x', nombre: 'X', correo: 'x@prueba.test', clave, confirmar: clave })).estado).toBe(403);
   });
-  it('un correo solo puede estar en una empresa, y el enlace sirve una vez', async () => {
+  it('un correo solo puede estar en una empresa', async () => {
     expect((await b.pedir('POST', '/empresa/usuarios', { nombre: 'X', correo: 'VENDE@prueba.test', rol: 'vendedor' })).estado).toBe(409);
-    const { token } = await b.hacer('/empresa/usuarios', { nombre: 'Otro', correo: 'otro@prueba.test', rol: 'vendedor' });
-    expect((await new Persona().pedir('POST', '/acceso/restablecer', { token, clave: 'corta', confirmar: 'corta' })).estado).toBe(422);
-    await new Persona().hacer('/acceso/restablecer', { token, clave, confirmar: clave });
-    expect((await new Persona().pedir('POST', '/acceso/restablecer', { token, clave, confirmar: clave })).estado).toBe(403);
   });
 });
 
@@ -89,7 +85,7 @@ describe('una empresa no ve ni toca lo de otra', () => {
     expect((await b.pedir('POST', '/ventas', venta([linea(prod, 1, 100)]))).estado).toBe(422);
     const yo = (await a.ver('/empresa/usuarios')).find((u: { correo: string }) => u.correo === 'vende@prueba.test').id;
     expect((await b.pedir('PUT', `/empresa/usuarios/${yo}`, { rol: 'admin' })).estado).toBe(404);
-    expect((await b.pedir('POST', `/empresa/usuarios/${yo}/enlace`)).estado).toBe(404);
+    expect((await b.pedir('POST', `/empresa/usuarios/${yo}/temporal`)).estado).toBe(404);
     expect((await a.ver(`/clientes/${cli}`)).nombre).toBe('Marta');
   });
 });

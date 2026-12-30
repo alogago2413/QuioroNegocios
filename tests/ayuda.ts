@@ -29,10 +29,11 @@ export class Persona {
   /** Crea o ejecuta algo y exige que salga bien. */
   async hacer(ruta: string, cuerpo: unknown = {}, metodo = 'POST'): Promise<Json> { const x = await this.pedir(metodo, ruta, cuerpo); expect(x.estado, `${metodo} ${ruta}: ${JSON.stringify(x.datos)}`).toBeLessThan(300); return x.datos; }
 }
-export async function entrarCon(token: string, correo: string): Promise<Persona> {
-  await new Persona().hacer('/acceso/restablecer', { token, clave, confirmar: clave });
+/** Entra con la contraseña temporal y pone la suya, como lo haría la persona. */
+export async function entrarCon(temporal: string, correo: string): Promise<Persona> {
   const p = new Persona();
-  await p.hacer('/acceso/entrar', { correo, clave });
+  await p.hacer('/acceso/entrar', { correo, clave: temporal });
+  await p.hacer('/acceso/estrenar', { clave, confirmar: clave });
   return p;
 }
 let jefe: Persona | null = null;
@@ -44,10 +45,10 @@ export async function superadmin(): Promise<Persona> {
 }
 export async function crearEmpresa(nombre: string, correo: string): Promise<{ id: number; admin: Persona }> {
   const r = await (await superadmin()).hacer('/admin/empresas', { nombre, cedula: '', telefono: '', admin_nombre: 'Admin', admin_correo: correo });
-  return { id: r.id, admin: await entrarCon(r.token, correo) };
+  return { id: r.id, admin: await entrarCon(r.clave, correo) };
 }
 export async function crearUsuario(admin: Persona, rol: string, correo: string): Promise<Persona> {
-  return entrarCon((await admin.hacer('/empresa/usuarios', { nombre: 'Persona', correo, rol })).token, correo);
+  return entrarCon((await admin.hacer('/empresa/usuarios', { nombre: 'Persona', correo, rol })).clave, correo);
 }
 export const producto = (x: object = {}) => ({ codigo: '', nombre: 'Arroz', categoria: '', unidad: 'unidad', precio: 113_000, costo: 60_000, tasa: 1300, inventario: true, minimo: 0, activo: true, nota: '', ...x });
 export const venta = (lineas: object[], x: object = {}) => ({ llave: crypto.randomUUID(), tipo: 'contado', medio: 'efectivo', nota: '', lineas, ...x });
