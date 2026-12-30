@@ -6,7 +6,7 @@ export class ErrorRed extends Error { estado: number; constructor(estado: number
 export async function pedir<T>(ruta: string, metodo = 'GET', cuerpo?: unknown): Promise<T> {
   let r: Response;
   try {
-    r = await fetch(`/api${ruta}`, { method: metodo, headers: { 'x-caudal': '1', ...(cuerpo === undefined ? {} : { 'content-type': 'application/json' }) }, body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo) });
+    r = await fetch(`/api${ruta}`, { method: metodo, headers: { 'x-quioro': '1', ...(cuerpo === undefined ? {} : { 'content-type': 'application/json' }) }, body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo) });
   } catch { throw new ErrorRed(0, 'No hay conexión con el servidor. Revise su internet e intente de nuevo.'); }
   const datos = await r.json().catch(() => null) as (T & { error?: string }) | null;
   if (!r.ok) {

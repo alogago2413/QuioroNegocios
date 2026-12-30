@@ -3,7 +3,7 @@
 import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { build } from 'vite';
-import { RAIZ } from '../server/config.ts';
+import { config, RAIZ } from '../server/config.ts';
 import { SEGURIDAD } from '../server/encabezados.ts';
 
 const salida = join(RAIZ, '.vercel', 'output');
@@ -19,12 +19,17 @@ await build({
   ssr: { noExternal: true, target: 'node' },
   build: { ssr: join(RAIZ, 'server', 'vercel.ts'), outDir: funcion, emptyOutDir: false, target: 'node24', minify: false, rolldownOptions: { output: { entryFileNames: 'index.js' } } },
 });
+/** La dirección de antes lleva a la nueva. */
+const ANTERIOR = 'caudalnegocios.vercel.app';
+const mudanza = config.urlPublica && new URL(config.urlPublica).host !== ANTERIOR
+  ? [{ src: '/((?!api(?:/|$)).*)', has: [{ type: 'host', value: ANTERIOR }], status: 307, headers: { location: `${config.urlPublica}/$1` } }] : [];
 const json = (ruta: string, datos: unknown) => writeFileSync(ruta, JSON.stringify(datos, null, 2));
 json(join(funcion, 'package.json'), { type: 'module' });
 json(join(funcion, '.vc-config.json'), { runtime: 'nodejs24.x', handler: 'index.js', launcherType: 'Nodejs', shouldAddHelpers: false, supportsResponseStreaming: true, maxDuration: 30, memory: 1024, regions: ['iad1'] });
 json(join(salida, 'config.json'), {
   version: 3,
   routes: [
+    ...mudanza,
     { src: '/api(?:/.*)?', dest: '/api' },
     { src: '/.*', headers: SEGURIDAD, continue: true },
     { handle: 'filesystem' },

@@ -19,7 +19,7 @@ export class Persona {
   /** La categoría con que se crean los productos de prueba de su empresa. */
   categoria = 0;
   async pedir(metodo: string, ruta: string, cuerpo?: unknown, extra: Record<string, string> = {}): Promise<{ estado: number; datos: Json; r: Response }> {
-    const r = await app.request(`/api${ruta}`, { method: metodo, headers: { 'content-type': 'application/json', 'x-caudal': '1', cookie: this.cookie, ...extra }, body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo) });
+    const r = await app.request(`/api${ruta}`, { method: metodo, headers: { 'content-type': 'application/json', 'x-quioro': '1', cookie: this.cookie, ...extra }, body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo) });
     const nueva = r.headers.get('set-cookie');
     if (nueva) this.cookie = nueva.split(';')[0]!;
     const texto = await r.text();

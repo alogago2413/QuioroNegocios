@@ -1,6 +1,7 @@
 import { serve } from '@hono/node-server';
 import { crearApp } from './app.ts';
-import { config, MARCA } from './config.ts';
+import { MARCA } from '../shared/marca.ts';
+import { config } from './config.ts';
 import { cliente, migrar } from './db.ts';
 import { prepararCodigoInicial } from './routes/acceso.ts';
 import { limpiarVencidos } from './seguridad.ts';

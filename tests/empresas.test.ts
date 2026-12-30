@@ -23,7 +23,7 @@ afterAll(cerrar);
 describe('acceso', () => {
   it('sin sesión o sin el encabezado propio no se entra', async () => {
     for (const r of ['/ventas', '/productos', '/admin/empresas', '/resumen', '/empresa/usuarios']) expect((await new Persona().pedir('GET', r)).estado).toBe(401);
-    expect((await a.pedir('POST', '/clientes', { nombre: 'X' }, { 'x-caudal': '' })).estado).toBe(403);
+    expect((await a.pedir('POST', '/clientes', { nombre: 'X' }, { 'x-quioro': '' })).estado).toBe(403);
   });
   it('nadie se registra por su cuenta y el sistema se configura una sola vez', async () => {
     expect((await new Persona().pedir('POST', '/acceso/registro', { nombre: 'X', correo: 'x@prueba.test', clave, confirmar: clave })).estado).toBeGreaterThanOrEqual(400);

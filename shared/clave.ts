@@ -1,5 +1,5 @@
 /** Lo que debe llevar una contraseña nueva. La pantalla lo va marcando y el servidor revisa lo mismo. */
-const COMUNES = /^(?:(.)\1+|0?123456789\d*|9876543210|qwerty(?:uiop)?\d*|contrase[ñn]a\d*|password\d*|administrador\d*|caudal\d*|quioro\d*|costarica\d*|teamo\d*)[.!*@#$%-]*\d*$/iu;
+const COMUNES = /^(?:(.)\1+|0?123456789\d*|9876543210|qwerty(?:uiop)?\d*|contrase[ñn]a\d*|password\d*|administrador\d*|quioro\d*|costarica\d*|teamo\d*)[.!*@#$%-]*\d*$/iu;
 export const MINIMO = 10;
 export const REQUISITOS: { texto: string; falta: string; cumple: (t: string) => boolean }[] = [
   { texto: `Al menos ${MINIMO} caracteres`, falta: `debe tener al menos ${MINIMO} caracteres`, cumple: (t) => t.length >= MINIMO },

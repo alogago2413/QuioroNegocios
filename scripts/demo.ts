@@ -18,7 +18,7 @@ const clave = process.env.DEMO_CLAVE || `Demo-${randomBytes(9).toString('base64u
 function sesion() {
   let cookie = '';
   return async (ruta: string, cuerpo: unknown, method = 'POST'): Promise<{ id: number; clave: string; usuario: string }> => {
-    const r = await app.request(`/api${ruta}`, { method, headers: { 'content-type': 'application/json', 'x-caudal': '1', cookie }, body: JSON.stringify(cuerpo) });
+    const r = await app.request(`/api${ruta}`, { method, headers: { 'content-type': 'application/json', 'x-quioro': '1', cookie }, body: JSON.stringify(cuerpo) });
     const datos = await r.json() as { id: number; clave: string; usuario: string; error?: string };
     if (!r.ok) throw new Error(`${ruta}: ${datos.error}`);
     cookie = r.headers.get('set-cookie')?.split(';')[0] ?? cookie;

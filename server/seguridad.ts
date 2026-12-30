@@ -33,7 +33,7 @@ export const nuevoToken = (bytes = 32) => randomBytes(bytes).toString('base64url
 export const huella = (token: string) => createHash('sha256').update(token).digest('hex');
 export const iguales = (a: string, b: string) => timingSafeEqual(Buffer.from(huella(a)), Buffer.from(huella(b)));
 
-const COOKIE = config.produccion ? '__Host-caudal-negocios' : 'caudal-negocios';
+const COOKIE = config.produccion ? '__Host-quioro-negocios' : 'quioro-negocios';
 
 export async function abrirSesion(c: Context, userId: number): Promise<void> {
   const token = nuevoToken();
@@ -95,7 +95,7 @@ export const protegerCsrf: MiddlewareHandler = async (c, next) => {
   if (!['GET', 'HEAD', 'OPTIONS'].includes(c.req.method)) {
     const origen = c.req.header('origin');
     const permitido = config.urlPublica ? new URL(config.urlPublica).host : c.req.header('host');
-    if (c.req.header('x-caudal') !== '1' || (origen && (!URL.canParse(origen) || new URL(origen).host !== permitido))) {
+    if (c.req.header('x-quioro') !== '1' || (origen && (!URL.canParse(origen) || new URL(origen).host !== permitido))) {
       throw new ErrorApi(403, 'La solicitud no viene de esta aplicación.');
     }
   }

@@ -3,7 +3,6 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-export const MARCA = 'Quioro Negocios';
 const env = process.env;
 /** En Vercel no hay proceso permanente ni disco propio: cada solicitud se atiende y se congela. */
 const enVercel = env.VERCEL === '1';
