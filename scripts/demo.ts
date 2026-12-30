@@ -101,6 +101,7 @@ await abono(soda, 14_000, 10);
 await fiado(diego, 9, [[4, 1], [10, 3]], { primera: dia(-6) });
 await fiado(ines, 40, [[13, 4], [14, 6]], { primera: dia(12) });
 const gasto = (concepto: string, categoria: string, monto: number, atras: number, x: object = {}) => rosa('/gastos', { tipo: 'gasto', fecha: dia(atras), concepto, categoria, monto: col(monto), medio: 'transferencia', pagado: true, vence: '', nota: '', ...x });
+for (const [cliente, i] of [['Escuela El Roble', [0, 1, 2]], ['Soda La Parada', [3, 4]]] as [string, number[]][]) await rosa('/cotizaciones', { llave: llave(), cliente, vence: dia(-15), nota: 'Incluye entrega.', lineas: i.map((k) => ({ producto_id: productos[k]!.id, cantidad: 6_000, precio: productos[k]!.precio, descuento: 0 })) });
 for (let m = 0; m < 5; m++) { await gasto('Alquiler del local', 'Alquiler', 35_000, 5 + m * 30); await gasto('Recibo de luz', 'Electricidad', 8_500 + azar(3_000), 3 + m * 30); }
 await gasto('Internet', 'Internet y teléfono', 14_900, 1, { pagado: false, vence: dia(-5) });
 await gasto('Alquiler de espacio para rótulo', '', 10_000, 4, { tipo: 'ingreso' });
