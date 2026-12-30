@@ -46,7 +46,7 @@ async function guardarClave(u: Usuario, d: { clave: string; confirmar: string },
 
 acceso.get('/estado', async (c) => {
   const usuario = (await usuarioDeSesion(c))?.usuario ?? null;
-  const empresa = usuario?.empresa_id ? await db.uno('SELECT nombre, cedula, telefono, correo, direccion, logo, cobra_iva, vende_sin_existencia, prefijo, como_pagar, pie FROM empresas WHERE id = ?', [usuario.empresa_id]) : null;
+  const empresa = usuario?.empresa_id ? await db.uno('SELECT nombre, cedula, telefono, correo, direccion, logo, cobra_iva, vende_sin_existencia, usa_caja, prefijo, como_pagar, pie FROM empresas WHERE id = ?', [usuario.empresa_id]) : null;
   return c.json({ usuario, empresa, falta_superadmin: !usuario && await faltaSuperadmin(), olvido: correoListo() });
 });
 

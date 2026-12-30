@@ -15,7 +15,7 @@ import { analisis } from './routes/analisis.ts';
 import { compras, gastos } from './routes/compras.ts';
 import { empresa } from './routes/empresa.ts';
 import { clientes, proveedores } from './routes/personas.ts';
-import { productos } from './routes/productos.ts';
+import { categorias, productos } from './routes/productos.ts';
 import { cobranza, ventas } from './routes/ventas.ts';
 import { exigirClavePropia, exigirEmpresa, exigirSesion, exigirSuperadmin, protegerCsrf, type Entorno } from './seguridad.ts';
 
@@ -53,6 +53,7 @@ export function crearApp() {
   interna.use('*', exigirEmpresa);
   interna.route('/empresa', empresa);
   interna.route('/productos', productos);
+  interna.route('/categorias', categorias);
   interna.route('/clientes', clientes);
   interna.route('/proveedores', proveedores);
   interna.route('/ventas', ventas);

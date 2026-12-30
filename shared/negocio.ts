@@ -17,6 +17,21 @@ export type Forma = keyof typeof FORMAS;
 const PLAZO: Record<Forma, [string, string]> = { semanal: ['semana', 'semanas'], quincenal: ['quincena', 'quincenas'], mensual: ['mes', 'meses'], unico: ['pago', 'pagos'] };
 export const plazo = (forma: Forma, n: number): string => `${n} ${PLAZO[forma][n === 1 ? 0 : 1]}`;
 
+export const precioSinIva = (precio: number, tasa: number): number => Math.round(precio * 10_000 / (10_000 + tasa));
+/** Precio final, en colones enteros, para ganar ese porcentaje sobre el costo. */
+export const precioPara = (costo: number, porcentaje: number, tasa: number): number => Math.round(costo * (100 + porcentaje) * (10_000 + tasa) / 100_000_000) * 100;
+/** Cuánto se gana sobre el costo, en porcentaje con un decimal. Sin costo no se sabe. */
+export const gananciaDe = (costo: number, precio: number, tasa: number): number | null => (costo > 0 ? Math.round((precioSinIva(precio, tasa) - costo) / costo * 1000) / 10 : null);
+
+export const codigoDe = (letras: string, n: number): string => `${letras}-${String(n).padStart(4, '0')}`;
+/** Tres letras para los códigos de una categoría, distintas de las que ya se usan: Bebidas es BEB. */
+export function letrasDe(nombre: string, usadas: string[]): string {
+  const t = nombre.normalize('NFD').toUpperCase().replace(/[^A-Z0-9]/g, '').padEnd(3, 'X');
+  const opciones = [t.slice(0, 3), ...[...t.slice(3)].map((l) => t.slice(0, 2) + l)];
+  for (let n = 2; n <= usadas.length + 2; n++) opciones.push(`${t.slice(0, 2)}${n}`);
+  return opciones.find((o) => !usadas.includes(o))!;
+}
+
 export interface Entrada { cantidad: number; precio: number; descuento: number; tasa: number }
 export interface Calculo { bruto: number; total: number; impuesto: number; base: number }
 /** El precio es el que paga el cliente, con el IVA incluido; aquí se separa. `null` si el descuento pasa el valor de la línea o el monto es desmedido. */

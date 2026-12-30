@@ -1,18 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CircleCheck, FileText, Plus, UserPlus } from 'lucide-react';
+import { ArrowDown, CircleCheck, FileText, Plus, UserPlus } from 'lucide-react';
 import { Link } from 'react-router';
 import { formatoDinero } from '../../../shared/dinero.ts';
 import { fechaLarga, hoy } from '../../../shared/fechas.ts';
 import { crearCuotas, FORMAS, plazo, primerPago, type Forma, type Medio } from '../../../shared/negocio.ts';
 import { usar, usarAccion } from '../api.ts';
-import { usarNegocio } from '../contexto.ts';
+import { contar, usarNegocio } from '../contexto.ts';
 import type { Cliente, Producto } from '../tipos.ts';
-import { CampoMonto, CampoSugerido, Carga, Dinero, Encabezado, Pestanas, Vacio } from '../ui/base.tsx';
+import { CampoMonto, CampoSugerido, Carga, Dinero, Encabezado, Pestanas } from '../ui/base.tsx';
 import { CampoFecha } from '../ui/fecha.tsx';
 import { VerFactura } from '../ui/documentos.tsx';
-import { EditorCliente, EditorProducto, OPCIONES_MEDIO } from '../ui/negocio.tsx';
-import { agregarRenglon, BuscadorProducto, Renglones, resumenIva, sumarRenglones, type Renglon } from '../ui/renglones.tsx';
+import { Catalogo } from '../ui/catalogo.tsx';
+import { EditorCliente, OPCIONES_MEDIO } from '../ui/negocio.tsx';
+import { VentanaProducto } from '../ui/producto.tsx';
+import { agregarRenglon, Renglones, sumarRenglones, type Renglon } from '../ui/renglones.tsx';
 
+const BILLETES = [1_000, 2_000, 5_000, 10_000, 20_000, 50_000].map((x) => x * 100);
 interface Borrador { llave: string; lineas: Renglon[]; tipo: 'contado' | 'credito'; medio: Medio; cliente: string; prima: number; forma: Forma; cuotas: number; /** Vacía: un periodo después de la venta. */ primera: string; fecha: string; nota: string; recibido: number }
 const vacio = (): Borrador => ({ llave: crypto.randomUUID(), lineas: [], tipo: 'contado', medio: 'efectivo', cliente: '', prima: 0, forma: 'mensual', cuotas: 1, primera: '', fecha: hoy(), nota: '', recibido: 0 });
 const leer = (clave: string): Borrador => { try { const x = JSON.parse(sessionStorage.getItem(clave) ?? 'null') as Borrador | null; return x?.lineas.length ? { ...vacio(), ...x } : vacio(); } catch { return vacio(); } };
@@ -28,7 +31,7 @@ export default function Facturar() {
   const [hecha, setHecha] = useState<{ id: number; numero: string; total: number; vuelto: number; saldo: number } | null>(null);
   const [pdf, setPdf] = useState(false);
   const [nuevoCliente, setNuevoCliente] = useState(false);
-  const [nuevoProducto, setNuevoProducto] = useState('');
+  const [nuevoProducto, setNuevoProducto] = useState<string | null>(null);
   const [esperado, setEsperado] = useState<{ que: 'cliente' | 'producto'; id: number } | null>(null);
   useEffect(() => { if (b.lineas.length) sessionStorage.setItem(clave, JSON.stringify(b)); else sessionStorage.removeItem(clave); }, [b, clave]);
   const mapa = useMemo(() => new Map(productos.data?.map((p) => [p.id, p])), [productos.data]);
@@ -69,10 +72,11 @@ export default function Facturar() {
       <Encabezado titulo="Facturar">{b.lineas.length > 0 && <button type="button" className="boton texto-peligro" onClick={() => setB(vacio())}>Vaciar</button>}</Encabezado>
       <div className="venta">
         <div className="pila">
-          <BuscadorProducto productos={productos.data} modo="venta" agregar={(p) => poner({ lineas: agregarRenglon(lineas, p, 'venta') })} crear={admin ? setNuevoProducto : undefined} />
-          <section className="panel tabla-panel">{lineas.length === 0 ? <Vacio titulo="La factura está vacía">Busque un producto por nombre o lea su código de barras.</Vacio> : <Renglones lista={lineas} productos={mapa} modo="venta" cambiar={(l) => poner({ lineas: l })} />}</section>
+          <Catalogo productos={productos.data} lleva={new Map(lineas.map((l) => [l.producto_id, l.cantidad]))} agregar={(p) => setB((a) => ({ ...a, lineas: agregarRenglon(a.lineas.filter((l) => mapa.has(l.producto_id)), p, 'venta') }))} crear={admin ? setNuevoProducto : undefined} />
+          {lineas.length > 0 && <section className="panel tabla-panel"><Renglones lista={lineas} productos={mapa} modo="venta" cambiar={(l) => poner({ lineas: l })} /></section>}
+          {lineas.length > 0 && <button type="button" className="ir-a-cobrar" onClick={() => document.getElementById('cobro')?.scrollIntoView({ behavior: 'smooth' })}><span>{contar(lineas.length, 'producto')}</span><b><Dinero v={t.total} /></b><span>Cobrar<ArrowDown size={16} aria-hidden /></span></button>}
         </div>
-        <form className="panel venta-lado" onSubmit={(e) => { e.preventDefault(); if (!falta) cobrar(); }}>
+        <form id="cobro" className="panel venta-lado" onSubmit={(e) => { e.preventDefault(); if (!falta) cobrar(); }}>
           <div className="campo"><label htmlFor="cliente">Cliente{!credito && <i> (opcional)</i>}</label><div className="fila-campo"><CampoSugerido id="cliente" valor={b.cliente} cambiar={(x) => poner({ cliente: x })} placeholder="Cliente de contado" sugerencias={activos.map((c) => etiqueta(c, clientes.data))} /><button type="button" className="boton" onClick={() => setNuevoCliente(true)} aria-label="Cliente nuevo" title="Cliente nuevo"><UserPlus size={17} /></button></div>
             {cliente && cliente.saldo > 0 && <small className={cliente.vencido ? 'negativo' : undefined}>Ya debe <Dinero v={cliente.saldo} />{cliente.vencido > 0 && <>, <Dinero v={cliente.vencido} /> atrasado</>}</small>}</div>
           <Pestanas etiqueta="Condición" valor={b.tipo} cambiar={(tipo) => poner({ tipo })} opciones={[['contado', 'De contado'], ['credito', 'A crédito']]} />
@@ -86,14 +90,15 @@ export default function Facturar() {
               <ol>{cuotas.map((q) => <li key={q.n}><span>{fechaLarga(q.fecha)}</span><Dinero v={q.monto} /></li>)}</ol></section>}
           </>}
           {(!credito || b.prima > 0) && <div className="campo" role="group" aria-label="Forma de pago"><span className="rotulo">{credito ? 'Cómo paga la prima' : 'Forma de pago'}</span><div className="medios">{OPCIONES_MEDIO.map(([k, x]) => <button key={k} type="button" aria-pressed={k === b.medio} onClick={() => poner({ medio: k })}>{x}</button>)}</div></div>}
-          {!credito && b.medio === 'efectivo' && <div className="campo"><label htmlFor="recibido">Con cuánto paga<i> (opcional)</i></label><CampoMonto id="recibido" valor={b.recibido} cambiar={(recibido) => poner({ recibido })} /></div>}
+          {!credito && b.medio === 'efectivo' && <div className="campo"><label htmlFor="recibido">Con cuánto paga<i> (opcional)</i></label><CampoMonto id="recibido" valor={b.recibido} cambiar={(recibido) => poner({ recibido })} />
+            {t.total > 0 && <div className="fichas" role="group" aria-label="Billetes">{BILLETES.filter((x) => x > t.total).slice(0, 3).map((x) => <button key={x} type="button" aria-pressed={b.recibido === x} onClick={() => poner({ recibido: x })}>{formatoDinero(x).replace(',00', '')}</button>)}</div>}</div>}
           <details><summary>Nota{admin && ' y fecha'}</summary><div className="campos">
             {admin && <div className="campo"><label htmlFor="fecha">Fecha</label><CampoFecha id="fecha" required valor={b.fecha} cambiar={(fecha) => poner({ fecha })} /></div>}
             <div className="campo"><label htmlFor="nota">Nota en la factura</label><textarea id="nota" rows={2} maxLength={300} value={b.nota} onChange={(e) => poner({ nota: e.target.value })} /></div></div></details>
           <dl className="totales">
-            {t.descuento > 0 && <div><dt>Descuento</dt><dd><Dinero v={-t.descuento} /></dd></div>}
+            {t.descuento > 0 && <><div><dt>Sin descuento</dt><dd><Dinero v={t.total + t.descuento} /></dd></div><div><dt>Descuento</dt><dd><Dinero v={-t.descuento} /></dd></div></>}
+            {t.impuesto > 0 && <><div><dt>Subtotal sin IVA</dt><dd><Dinero v={t.total - t.impuesto} /></dd></div><div><dt>IVA</dt><dd><Dinero v={t.impuesto} /></dd></div></>}
             <div className="total"><dt>Total</dt><dd><Dinero v={t.total} /></dd></div>
-            {t.impuesto > 0 && <small>{resumenIva(t.impuesto)}</small>}
             {credito && saldo > 0 && <div><dt>Queda debiendo</dt><dd><Dinero v={saldo} /></dd></div>}
             {vuelto > 0 && <div><dt>Vuelto</dt><dd><b><Dinero v={vuelto} /></b></dd></div>}
           </dl>
@@ -102,7 +107,7 @@ export default function Facturar() {
         </form>
       </div>
       {nuevoCliente && <EditorCliente cerrar={() => setNuevoCliente(false)} listo={(id) => setEsperado({ que: 'cliente', id })} />}
-      {nuevoProducto && <EditorProducto nombre={nuevoProducto} cerrar={() => setNuevoProducto('')} listo={(id) => setEsperado({ que: 'producto', id })} />}
+      {nuevoProducto !== null && <VentanaProducto nombre={nuevoProducto} cerrar={() => setNuevoProducto(null)} listo={(id) => setEsperado({ que: 'producto', id })} />}
     </>
   );
 }

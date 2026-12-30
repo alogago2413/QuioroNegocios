@@ -109,7 +109,28 @@ export const MIGRACIONES: string[][] = [[
   // Con qué entra la persona: nombre.apellido.empresa. Vacío entra con su correo, como el superadministrador.
   "ALTER TABLE usuarios ADD COLUMN usuario TEXT NOT NULL DEFAULT ''",
   "CREATE UNIQUE INDEX ix_usuarios_usuario ON usuarios(usuario) WHERE usuario <> ''",
+], [
+  // Todo producto pertenece a una categoría, que le da las letras y el número de su código. El de barras va aparte.
+  `CREATE TABLE categorias (
+    ${id}, ${empresa}, nombre TEXT NOT NULL COLLATE NOCASE, letras TEXT NOT NULL, siguiente INTEGER NOT NULL DEFAULT 1,
+    UNIQUE (empresa_id, nombre), UNIQUE (empresa_id, letras))`,
+  'ALTER TABLE productos ADD COLUMN categoria_id INTEGER REFERENCES categorias(id)',
+  "ALTER TABLE productos ADD COLUMN barras TEXT NOT NULL DEFAULT ''",
+  // Los productos que ya existían: su categoría escrita pasa a la tabla y lo que tenían como código queda como código de barras.
+  "UPDATE productos SET barras = codigo, categoria = CASE WHEN TRIM(categoria) = '' THEN 'General' ELSE TRIM(categoria) END",
+  "UPDATE productos SET codigo = ''",
+  `INSERT INTO categorias (empresa_id, nombre, letras) SELECT empresa_id, nombre, printf('C%02d', ROW_NUMBER() OVER (PARTITION BY empresa_id ORDER BY nombre))
+    FROM (SELECT empresa_id, MIN(categoria) nombre FROM productos GROUP BY empresa_id, categoria COLLATE NOCASE)`,
+  'UPDATE productos SET categoria_id = (SELECT c.id FROM categorias c WHERE c.empresa_id = productos.empresa_id AND c.nombre = productos.categoria)',
+  `UPDATE productos SET codigo = (SELECT c.letras FROM categorias c WHERE c.id = productos.categoria_id) || printf('-%04d',
+    (SELECT COUNT(*) FROM productos p WHERE p.categoria_id = productos.categoria_id AND p.id <= productos.id))`,
+  'UPDATE categorias SET siguiente = 1 + (SELECT COUNT(*) FROM productos p WHERE p.categoria_id = categorias.id)',
+  'ALTER TABLE productos DROP COLUMN categoria',
+  "CREATE UNIQUE INDEX ux_productos_barras ON productos(empresa_id, barras) WHERE barras <> ''",
+  'CREATE INDEX ix_productos_categoria ON productos(categoria_id)',
+  // La caja del día es opcional: cada empresa decide si la usa.
+  'ALTER TABLE empresas ADD COLUMN usa_caja INTEGER NOT NULL DEFAULT 0',
 ]];
 
 /** Todo lo de una empresa, en el orden en que se puede borrar. */
-export const TABLAS_EMPRESA = ['movimientos', 'cobros', 'recibos', 'cuotas', 'venta_lineas', 'ventas', 'pagos', 'compra_lineas', 'compras', 'gastos', 'productos', 'clientes', 'proveedores', 'auditoria'];
+export const TABLAS_EMPRESA = ['movimientos', 'cobros', 'recibos', 'cuotas', 'venta_lineas', 'ventas', 'pagos', 'compra_lineas', 'compras', 'gastos', 'productos', 'categorias', 'clientes', 'proveedores', 'auditoria'];

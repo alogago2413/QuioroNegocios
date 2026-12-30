@@ -8,7 +8,8 @@ import { usarNegocio } from '../contexto.ts';
 import type { Producto, Proveedor } from '../tipos.ts';
 import { Carga, Dinero, Encabezado, Pestanas, Vacio } from '../ui/base.tsx';
 import { CampoFecha } from '../ui/fecha.tsx';
-import { EditorProducto, EditorProveedor, OPCIONES_MEDIO, Volver } from '../ui/negocio.tsx';
+import { EditorProveedor, OPCIONES_MEDIO, Volver } from '../ui/negocio.tsx';
+import { VentanaProducto } from '../ui/producto.tsx';
 import { agregarRenglon, BuscadorProducto, Renglones, resumenIva, sumarRenglones, type Renglon } from '../ui/renglones.tsx';
 
 interface Borrador { llave: string; lineas: Renglon[]; proveedor: number; factura: string; fecha: string; tipo: 'contado' | 'credito'; vence: string; medio: Medio; nota: string }
@@ -45,7 +46,7 @@ export default function NuevaCompra() {
       <Encabezado titulo="Registrar compra" bajada={`Los productos entran al inventario al guardarla.${empresa.cobra_iva ? ' Escriba el costo con el IVA incluido, como viene en la factura.' : ''}`}>{b.lineas.length > 0 && <button type="button" className="boton texto-peligro" onClick={() => setB(vacio())}>Vaciar</button>}</Encabezado>
       <div className="venta">
         <div className="pila">
-          <BuscadorProducto productos={productos.data} modo="compra" agregar={(p) => poner({ lineas: agregarRenglon(lineas, p, 'compra') })} crear={setNuevoProducto} />
+          <BuscadorProducto productos={productos.data} agregar={(p) => poner({ lineas: agregarRenglon(lineas, p, 'compra') })} crear={setNuevoProducto} />
           <section className="panel tabla-panel">{lineas.length === 0 ? <Vacio titulo="Agregue lo que compró">Si el producto es nuevo, escríbalo en el buscador y créelo de una vez.</Vacio> : <Renglones lista={lineas} productos={mapa} modo="compra" cambiar={(l) => poner({ lineas: l })} />}</section>
         </div>
         <form className="panel venta-lado" onSubmit={(e) => { e.preventDefault(); if (!falta) guardar(); }}>
@@ -61,7 +62,7 @@ export default function NuevaCompra() {
           <button type="submit" className="boton primario cobrar" disabled={accion.isPending || !lineas.length || falta !== ''}>{accion.isPending ? 'Guardando…' : 'Registrar compra'}</button>
         </form>
       </div>
-      {nuevoProducto && <EditorProducto nombre={nuevoProducto} cerrar={() => setNuevoProducto('')} listo={setEsperado} />}
+      {nuevoProducto && <VentanaProducto nombre={nuevoProducto} cerrar={() => setNuevoProducto('')} listo={setEsperado} />}
       {nuevoProveedor && <EditorProveedor cerrar={() => setNuevoProveedor(false)} listo={(proveedor) => poner({ proveedor })} />}
     </>
   );

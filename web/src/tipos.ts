@@ -1,8 +1,9 @@
 import type { CuotaVista, Forma, Medio, Rol } from '../../shared/negocio.ts';
 export interface Usuario { id: number; usuario: string; correo: string; nombre: string; rol: Rol | 'superadmin'; empresa_id: number | null; temporal: number }
-export interface Empresa { nombre: string; cedula: string; telefono: string; correo: string; direccion: string; logo: string; cobra_iva: number; vende_sin_existencia: number; prefijo: string; como_pagar: string; pie: string }
+export interface Empresa { nombre: string; cedula: string; telefono: string; correo: string; direccion: string; logo: string; cobra_iva: number; vende_sin_existencia: number; usa_caja: number; prefijo: string; como_pagar: string; pie: string }
 export interface Estado { usuario: Usuario | null; empresa: Empresa | null; falta_superadmin: boolean; olvido: boolean }
-export interface Producto { id: number; codigo: string; nombre: string; categoria: string; unidad: string; precio: number; costo: number; tasa: number; inventario: number; existencia: number; minimo: number; activo: number; nota: string }
+export interface Producto { id: number; codigo: string; barras: string; nombre: string; categoria_id: number; categoria: string; unidad: string; precio: number; costo: number; tasa: number; inventario: number; existencia: number; minimo: number; activo: number; nota: string }
+export interface Categoria { id: number; nombre: string; letras: string; siguiente: number; productos: number }
 export interface MovInventario { id: number; fecha: string; tipo: string; cantidad: number; queda: number; detalle: string; venta_id: number | null; compra_id: number | null; usuario: string }
 interface Contacto { id: number; nombre: string; cedula: string; telefono: string; correo: string; activo: number; nota: string; saldo: number }
 export interface Cliente extends Contacto { direccion: string; limite: number; vencido: number }

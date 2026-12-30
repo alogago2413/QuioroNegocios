@@ -13,7 +13,7 @@ empresa.use('*', permitir('admin'));
 empresa.put('/', async (c) => {
   const d = await leerCuerpo(c, z.object({
     nombre: texto(120), cedula: opcional(30), telefono: opcional(30), correo: correoOpcional, direccion: opcional(200), como_pagar: opcional(300), pie: opcional(200),
-    prefijo: z.string().trim().max(8).regex(/^[A-Za-z0-9-]*$/, 'solo puede llevar letras, números y guiones'), cobra_iva: si, vende_sin_existencia: si,
+    prefijo: z.string().trim().max(8).regex(/^[A-Za-z0-9-]*$/, 'solo puede llevar letras, números y guiones'), cobra_iva: si, vende_sin_existencia: si, usa_caja: si,
   }));
   await db.correr(`UPDATE empresas SET ${Object.keys(d).map((k) => `${k} = ?`).join(', ')} WHERE id = ?`, [...Object.values(d), c.get('empresa')]);
   await auditar(db, c.get('usuario'), 'Cambió los datos de la empresa');

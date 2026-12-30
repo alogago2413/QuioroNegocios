@@ -24,7 +24,7 @@ export default function Inicio() {
   return (
     <>
       <Encabezado titulo={`Hola, ${usuario.nombre.split(' ')[0]}`} bajada={`${empresa.nombre}, ${fechaLarga(hoy())}`}>{vende && <Link className="boton primario" to="/facturar"><Plus size={17} aria-hidden />Facturar</Link>}</Encabezado>
-      {d.productos === 0 && <section className="panel"><Vacio titulo="Empiece por sus productos" accion={admin ? <Link className="boton primario" to="/productos">Agregar productos</Link> : undefined}>{admin ? 'Agregue lo que vende con su precio y cuánto tiene. Después ya puede facturar.' : 'El administrador todavía no ha agregado productos.'}</Vacio></section>}
+      {d.productos === 0 && <section className="panel"><Vacio titulo="Empiece por sus productos" accion={admin ? <Link className="boton primario" to="/productos/nuevo">Agregar productos</Link> : undefined}>{admin ? 'Agregue lo que vende con su precio y cuánto tiene. Después ya puede facturar.' : 'El administrador todavía no ha agregado productos.'}</Vacio></section>}
       <div className="kpis">
         <Link to="/ventas" data-tono="heroe"><span className="rot">{admin || d.meses ? 'Ventas de hoy' : 'Sus ventas de hoy'}</span><span className="valor"><Dinero v={d.hoy.total} /></span><small>{d.hoy.cuantas === 1 ? '1 factura' : `${d.hoy.cuantas} facturas`}</small></Link>
         {mes && <Link to="/reportes" data-tono="entra"><span className="rot">Ventas del mes</span><span className="valor"><Dinero v={mes.ventas} /></span><small>{mes.utilidad < 0 ? 'Pérdida' : 'Ganancia'} de <Dinero v={Math.abs(mes.utilidad)} /></small></Link>}

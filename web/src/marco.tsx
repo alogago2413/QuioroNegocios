@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router';
 import {
-  Banknote, Building2, ChartNoAxesColumn, CircleUserRound, HandCoins, House, LogOut, MapPin, Menu, Package, PanelLeftClose, PanelLeftOpen, Plus, ReceiptText, ScrollText, ShoppingCart, Store, Truck, Users, Wallet, X, CalendarClock, type LucideIcon,
+  Banknote, Building2, ChartNoAxesColumn, CircleUserRound, HandCoins, House, LogOut, MapPin, Menu, Package, PanelLeftClose, PanelLeftOpen, Plus, ReceiptText, ScrollText, ShoppingCart, Store, Tags, Truck, Users, Wallet, X, CalendarClock, type LucideIcon,
 } from 'lucide-react';
 import type { Empresa, Usuario } from './tipos.ts';
 import { Inactividad, salir } from './ui/inactividad.tsx';
@@ -9,7 +9,7 @@ import { Inactividad, salir } from './ui/inactividad.tsx';
 type Enlace = [string, string, LucideIcon];
 const VENTAS: Enlace[] = [['/', 'Resumen', House], ['/ventas', 'Facturas', ReceiptText], ['/por-cobrar', 'Por cobrar', HandCoins], ['/clientes', 'Clientes', Users]];
 const PRODUCTOS: Enlace = ['/productos', 'Productos', Package];
-const COMPRAS: Enlace[] = [['/compras', 'Compras', ShoppingCart], ['/proveedores', 'Proveedores', Truck]];
+const COMPRAS: Enlace[] = [['/categorias', 'Categorías', Tags], ['/compras', 'Compras', ShoppingCart], ['/proveedores', 'Proveedores', Truck]];
 const DINERO: Enlace[] = [['/gastos', 'Gastos e ingresos', Wallet], ['/por-pagar', 'Por pagar', CalendarClock], ['/caja', 'Caja del día', Banknote], ['/reportes', 'Reportes', ChartNoAxesColumn]];
 const SUPER: Enlace[] = [['/empresas', 'Empresas', Building2], ['/accesos', 'Accesos', MapPin], ['/bitacora', 'Bitácora', ScrollText]];
 export const Logo = () => (
@@ -26,7 +26,7 @@ export function Marco({ usuario, empresa, children }: { usuario: Usuario; empres
   useEffect(() => { setMenu(false); window.scrollTo(0, 0); }, [pathname]);
   const { rol } = usuario;
   const grupos: [string, Enlace[]][] = rol === 'superadmin' ? [['', SUPER]] : rol === 'vendedor' ? [['', [...VENTAS, PRODUCTOS]]]
-    : [['', VENTAS], ['Inventario', [PRODUCTOS, ...COMPRAS]], ['Dinero', DINERO], ...(rol === 'admin' ? [['Configuración', [['/empresa', 'Mi empresa', Store]]] as [string, Enlace[]]] : [])];
+    : [['', VENTAS], ['Inventario', [PRODUCTOS, ...COMPRAS]], ['Dinero', DINERO.filter(([a]) => a !== '/caja' || empresa?.usa_caja)], ...(rol === 'admin' ? [['Configuración', [['/empresa', 'Mi empresa', Store]]] as [string, Enlace[]]] : [])];
   const factura = rol === 'admin' || rol === 'vendedor';
   const enlace = ([a, t, I]: Enlace) => <NavLink key={a} to={a} end={a === '/'} title={angosto ? t : undefined}><I size={18} aria-hidden /><span>{t}</span></NavLink>;
   return (

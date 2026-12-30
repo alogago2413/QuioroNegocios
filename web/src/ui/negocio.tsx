@@ -3,11 +3,11 @@ import { useState, type ReactNode } from 'react';
 import { ArrowLeft, Search } from 'lucide-react';
 import { Link } from 'react-router';
 import { fechaEnMes, hoy, mesDe, sumarDias, sumarMeses } from '../../../shared/fechas.ts';
-import { MEDIOS, nombreTasa, TASAS, UNIDADES, type Medio } from '../../../shared/negocio.ts';
-import { usar, usarAccion } from '../api.ts';
+import { MEDIOS, type Medio } from '../../../shared/negocio.ts';
+import { usarAccion } from '../api.ts';
 import { fechaTexto, usarNegocio } from '../contexto.ts';
-import type { Cliente, Producto, Proveedor } from '../tipos.ts';
-import { Barra, Dinero, Formulario, Ventana, type Campo } from './base.tsx';
+import type { Cliente, Proveedor } from '../tipos.ts';
+import { Barra, Dinero, Formulario, Ventana } from './base.tsx';
 import { CampoFecha } from './fecha.tsx';
 
 export const OPCIONES_MEDIO = Object.entries(MEDIOS) as [Medio, string][];
@@ -32,24 +32,6 @@ export function Barras({ datos, vacio }: { datos: { nombre: string; total: numbe
   return datos.length ? <ul className="barras">{datos.map((d) => <li key={d.nombre}><div><span>{d.nombre || 'Sin categoría'}{d.detalle && <small> {d.detalle}</small>}</span><Dinero v={d.total} /></div><Barra valor={d.total} total={mayor} /></li>)}</ul> : <p className="suave">{vacio}</p>;
 }
 
-export function EditorProducto({ producto, nombre = '', cerrar, listo }: { producto?: Producto; nombre?: string; cerrar: () => void; listo?: (id: number) => void }) {
-  const { empresa } = usarNegocio();
-  const accion = usarAccion();
-  const categorias = [...new Set((usar<Producto[]>('/productos').data ?? []).map((p) => p.categoria).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-  const campos: Campo[] = [
-    { n: 'nombre', e: 'Nombre', t: 'texto', max: 120 },
-    { n: 'codigo', e: 'Código', t: 'texto', max: 60, opcional: true, media: true, ayuda: 'Puede leerlo con el lector de barras.' }, { n: 'categoria', e: 'Categoría', t: 'texto', max: 60, opcional: true, media: true, sugerencias: categorias },
-    { n: 'precio', e: empresa.cobra_iva ? 'Precio de venta, con IVA' : 'Precio de venta', t: 'monto', media: true }, { n: 'costo', e: empresa.cobra_iva ? 'Costo, sin IVA' : 'Costo', t: 'monto', media: true, opcional: true, ayuda: 'Se actualiza con cada compra.' },
-    { n: 'tasa', e: 'IVA', t: 'lista', op: TASAS.map((t) => [t, nombreTasa(t)]), media: true, si: () => Boolean(empresa.cobra_iva) }, { n: 'unidad', e: 'Se vende por', t: 'texto', max: 20, media: true, sugerencias: UNIDADES },
-    { n: 'inventario', e: 'Llevar inventario', t: 'si', ayuda: 'Apáguelo para servicios o cosas que no se cuentan.' },
-    { n: 'inicial', e: 'Cuánto tiene ahora', t: 'cantidad', media: true, opcional: true, si: (v) => Boolean(v.inventario) && !producto }, { n: 'minimo', e: 'Avisar cuando queden', t: 'cantidad', media: true, opcional: true, si: (v) => Boolean(v.inventario) },
-    { n: 'nota', e: 'Nota', t: 'nota', opcional: true }, { n: 'activo', e: 'Activo', t: 'si', ayuda: 'Desactivado no aparece al facturar.', si: () => Boolean(producto) },
-  ];
-  const x = producto ?? { nombre, codigo: '', categoria: '', precio: 0, costo: 0, tasa: 1300, unidad: 'unidad', inventario: 1, minimo: 0, nota: '', activo: 1 };
-  return <Ventana titulo={producto ? 'Editar producto' : 'Producto nuevo'} cerrar={cerrar}><Formulario campos={campos} cerrar={cerrar} ocupado={accion.isPending} boton="Guardar"
-    inicial={{ nombre: x.nombre, codigo: x.codigo, categoria: x.categoria, precio: x.precio, costo: x.costo, tasa: x.tasa, unidad: x.unidad, inventario: Boolean(x.inventario), minimo: x.minimo, nota: x.nota, activo: Boolean(x.activo), ...(producto ? {} : { inicial: 0 }) }}
-    guardar={(v) => accion.mutate({ ruta: producto ? `/productos/${producto.id}` : '/productos', metodo: producto ? 'PUT' : 'POST', cuerpo: v, listo: 'Producto guardado' }, { onSuccess: (r) => { cerrar(); listo?.(Number(r.id)); } })} /></Ventana>;
-}
 export function EditorCliente({ cliente, cerrar, listo }: { cliente?: Cliente; cerrar: () => void; listo?: (id: number) => void }) {
   const { admin } = usarNegocio();
   const accion = usarAccion();
