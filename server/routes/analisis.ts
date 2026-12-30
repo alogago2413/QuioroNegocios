@@ -1,7 +1,7 @@
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import { MIL } from '../../shared/dinero.ts';
-import { hoy, mesDe, mesesEntre, sumarMeses } from '../../shared/fechas.ts';
+import { cuantosDias, hoy, mesDe, mesesEntre, sumarDias, sumarMeses } from '../../shared/fechas.ts';
 import { MEDIOS, nombreTasa, type Medio } from '../../shared/negocio.ts';
 import { fecha } from '../campos.ts';
 import { cartera } from '../cartera.ts';
@@ -44,6 +44,31 @@ analisis.get('/resumen', async (c) => {
 
 const negocio = permitir('admin', 'consulta');
 
+/** Cómo fue cambiando la venta: por día si son pocas fechas, por mes si son muchas. */
+async function evolucion(e: number, desde: string, hasta: string) {
+  const dias = cuantosDias(desde, hasta);
+  const largo = dias <= 31 ? 10 : 7;
+  const a = [largo, e, desde, hasta];
+  const [v, g] = await Promise.all([
+    db.todos<{ mes: string; ventas: number; margen: number }>("SELECT substr(fecha, 1, ?) mes, SUM(total) ventas, SUM(subtotal - costo) margen FROM ventas WHERE empresa_id = ? AND fecha BETWEEN ? AND ? AND anulada = '' GROUP BY 1", a),
+    db.todos<{ mes: string; monto: number }>("SELECT substr(fecha, 1, ?) mes, SUM(CASE WHEN tipo = 'gasto' THEN monto ELSE -monto END) monto FROM gastos WHERE empresa_id = ? AND fecha BETWEEN ? AND ? GROUP BY 1", a),
+  ]);
+  const puntos = largo === 10 ? Array.from({ length: dias }, (_, i) => sumarDias(desde, i)) : mesesEntre(mesDe(desde), mesDe(hasta));
+  return puntos.map((mes) => { const x = v.find((y) => y.mes === mes); return { mes, ventas: x?.ventas ?? 0, utilidad: (x?.margen ?? 0) - (g.find((y) => y.mes === mes)?.monto ?? 0) }; });
+}
+/** Lo que se acaba pronto según lo vendido en 30 días, y lo que lleva 60 días sin venderse. */
+async function existencias(e: number) {
+  const dia = hoy();
+  const [pronto, quietos] = await Promise.all([
+    db.todos<{ id: number; nombre: string; unidad: string; existencia: number; vendido: number }>(`SELECT p.id, p.nombre, p.unidad, p.existencia, SUM(l.cantidad) vendido FROM venta_lineas l JOIN ventas v ON v.id = l.venta_id JOIN productos p ON p.id = l.producto_id
+      WHERE v.empresa_id = ? AND v.fecha > ? AND v.anulada = '' AND p.activo = 1 AND p.inventario = 1 GROUP BY p.id HAVING p.existencia * 30 <= vendido * 10 ORDER BY 1.0 * p.existencia / vendido, vendido DESC LIMIT 10`, [e, sumarDias(dia, -30)]),
+    db.todos<{ id: number; nombre: string; unidad: string; existencia: number; valor: number }>(`SELECT p.id, p.nombre, p.unidad, p.existencia, CAST(ROUND(p.existencia * p.costo / ${MIL}.0) AS INTEGER) valor FROM productos p WHERE p.empresa_id = ? AND p.activo = 1 AND p.inventario = 1 AND p.existencia > 0
+      AND NOT EXISTS (SELECT 1 FROM venta_lineas l JOIN ventas v ON v.id = l.venta_id WHERE l.producto_id = p.id AND v.anulada = '' AND v.fecha > ?)
+      AND EXISTS (SELECT 1 FROM movimientos m WHERE m.producto_id = p.id AND m.fecha <= ?) ORDER BY valor DESC LIMIT 10`, [e, sumarDias(dia, -60), sumarDias(dia, -60)]),
+  ]);
+  return { pronto: pronto.map((p) => ({ ...p, dias: Math.floor(Math.max(p.existencia, 0) * 30 / p.vendido), comprar: p.vendido - Math.max(p.existencia, 0) })), quietos };
+}
+
 /** Lo que entró y salió de verdad en un día, por forma de pago. Sirve para cuadrar la caja. */
 analisis.get('/caja', negocio, async (c) => {
   const e = c.get('empresa');
@@ -69,7 +94,12 @@ analisis.get('/reportes', negocio, async (c) => {
     COALESCE(SUM(CASE WHEN tipo = 'credito' THEN total ELSE 0 END), 0) credito FROM ventas WHERE empresa_id = ? AND fecha BETWEEN ? AND ? AND anulada = ''`, a))!;
   const g = (await db.uno<{ gastos: number; ingresos: number }>("SELECT COALESCE(SUM(CASE WHEN tipo = 'gasto' THEN monto END), 0) gastos, COALESCE(SUM(CASE WHEN tipo = 'ingreso' THEN monto END), 0) ingresos FROM gastos WHERE empresa_id = ? AND fecha BETWEEN ? AND ?", a))!;
   const lineas = `FROM venta_lineas l JOIN ventas v ON v.id = l.venta_id JOIN productos p ON p.id = l.producto_id WHERE l.empresa_id = ? AND v.fecha BETWEEN ? AND ? AND v.anulada = ''`;
+  const dias = cuantosDias(desde, hasta);
+  const previo = await db.uno<{ total: number; margen: number; gastos: number }>(`SELECT COALESCE(SUM(total), 0) total, COALESCE(SUM(subtotal - costo), 0) margen, (SELECT COALESCE(SUM(CASE WHEN tipo = 'gasto' THEN monto ELSE -monto END), 0) FROM gastos WHERE empresa_id = ?1 AND fecha BETWEEN ?2 AND ?3) gastos
+    FROM ventas WHERE empresa_id = ?1 AND fecha BETWEEN ?2 AND ?3 AND anulada = ''`, [e, sumarDias(desde, -dias), sumarDias(desde, -1)]);
   return c.json({
+    ...(await existencias(e)), evolucion: await evolucion(e, desde, hasta), anterior: { total: previo!.total, utilidad: previo!.margen - previo!.gastos },
+    semana: await db.todos("SELECT CAST(strftime('%w', fecha) AS INTEGER) dia, SUM(total) total, COUNT(*) cuantas FROM ventas WHERE empresa_id = ? AND fecha BETWEEN ? AND ? AND anulada = '' GROUP BY 1 ORDER BY total DESC", a),
     ventas: v, ...g, utilidad: v.neto - v.costo - g.gastos + g.ingresos,
     productos: await db.todos(`SELECT p.id, p.nombre, p.unidad, SUM(l.cantidad) cantidad, SUM(l.total) total, SUM(l.total - l.impuesto - l.costo) ganancia ${lineas} GROUP BY p.id ORDER BY total DESC LIMIT 50`, a),
     categorias: await db.todos(`SELECT (SELECT k.nombre FROM categorias k WHERE k.id = p.categoria_id) nombre, SUM(l.total) total ${lineas} GROUP BY p.categoria_id ORDER BY total DESC`, a),

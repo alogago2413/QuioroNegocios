@@ -27,6 +27,8 @@ export function sumarDias(fecha: string, cantidad: number): string {
   base.setUTCDate(base.getUTCDate() + cantidad);
   return base.toISOString().slice(0, 10);
 }
+/** Cuántos días van de una fecha a otra, contando las dos. */
+export const cuantosDias = (desde: string, hasta: string): number => Math.round((Date.parse(hasta) - Date.parse(desde)) / 86_400_000) + 1;
 export function mesesEntre(desde: string, hasta: string): string[] {
   const meses: string[] = [];
   for (let mes = desde; mes <= hasta && meses.length < 600; mes = sumarMeses(mes, 1)) meses.push(mes);
