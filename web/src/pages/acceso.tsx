@@ -26,7 +26,7 @@ export function Acceso({ estado }: { estado: Estado }) {
   const secreto = hash.slice(1); // va después del #, así nunca llega a los registros del servidor
   const [modo, setModo] = useState<Modo>(estado.falta_superadmin ? 'inicial' : pathname === '/restablecer' && secreto ? 'restablecer' : estado.usuario?.temporal ? 'estrenar' : 'entrar');
   const [mensaje, setMensaje] = useState(() => (sessionStorage.getItem(MOTIVO) ? 'La sesión se cerró porque pasó un rato sin usarse. Entre de nuevo para continuar.' : ''));
-  useEffect(() => { sessionStorage.removeItem(MOTIVO); document.title = 'Caudal Negocios'; }, []);
+  useEffect(() => { sessionStorage.removeItem(MOTIVO); document.title = 'Quioro Negocios'; }, []);
   const enviar = useMutation({
     mutationFn: (v: Valores) => pedir<{ mensaje?: string }>(`/acceso/${modo}`, 'POST', modo === 'restablecer' ? { ...v, token: secreto } : v),
     onSuccess: (r) => {

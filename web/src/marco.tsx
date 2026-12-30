@@ -13,7 +13,7 @@ const COMPRAS: Enlace[] = [['/categorias', 'Categorías', Tags], ['/compras', 'C
 const DINERO: Enlace[] = [['/gastos', 'Gastos e ingresos', Wallet], ['/por-pagar', 'Por pagar', CalendarClock], ['/caja', 'Caja del día', Banknote], ['/reportes', 'Reportes', ChartNoAxesColumn]];
 const SUPER: Enlace[] = [['/empresas', 'Empresas', Building2], ['/accesos', 'Accesos', MapPin], ['/bitacora', 'Bitácora', ScrollText]];
 export const Logo = () => (
-  <span className="logo"><svg viewBox="0 0 64 64" width="32" aria-hidden><rect width="64" height="64" rx="16" /><path d="M10 25c8-9 14-9 22 0s14 9 22 0" /><path className="b" d="M10 41c8-9 14-9 22 0s14 9 22 0" /></svg><span>Caudal<small>Negocios</small></span></span>
+  <span className="logo"><svg viewBox="0 0 64 64" width="32" aria-hidden><rect width="64" height="64" rx="16" /><path className="pico" d="M29 17C46 14 57 23 57 38C52 33 43 32 30 33Z" /><path className="bajo" d="M31 36C42 35 49 36 53 40C46 43 38 44 30 43Z" /><path className="cabeza" d="M26 15A15 15 0 0 1 33 43C33 49 29 53 22 55H9V32A17 17 0 0 1 26 15Z" /><circle className="oscuro" cx="25" cy="28" r="3.6" /></svg><span>Quioro<small>Negocios</small></span></span>
 );
 
 export function Marco({ usuario, empresa, children }: { usuario: Usuario; empresa: Empresa | null; children: ReactNode }) {

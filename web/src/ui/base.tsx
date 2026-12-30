@@ -16,10 +16,10 @@ export function Barra({ valor, total, tono, color }: { valor: number; total: num
   return <span className="barra" aria-hidden><span style={{ width: `${p}%` }} data-tono={tono ?? 'primario'} data-color={color} /></span>;
 }
 export function Vacio({ titulo, children, accion }: { titulo: string; children?: ReactNode; accion?: ReactNode }) {
-  return <div className="vacio"><svg viewBox="0 0 120 40" width="96" aria-hidden><path d="M4 14c14-14 24-14 38 0s24 14 38 0 24-14 36 0M4 30c14-14 24-14 38 0s24 14 38 0 24-14 36 0" /></svg><h3>{titulo}</h3>{children && <p>{children}</p>}{accion}</div>;
+  return <div className="vacio"><svg viewBox="4 10 58 50" width="64" aria-hidden><path d="M38 21C49 20 57 27 57 38C52 34 47 33 41 33M40 37C46 37 50 38 53 40C48 42 42 43 36 43M26 15A15 15 0 0 1 33 43C33 49 29 53 22 55H9V32A17 17 0 0 1 26 15ZM25 27v1" /></svg><h3>{titulo}</h3>{children && <p>{children}</p>}{accion}</div>;
 }
 export function Encabezado({ titulo, bajada, antes, children }: { titulo: string; bajada?: ReactNode; antes?: ReactNode; children?: ReactNode }) {
-  useEffect(() => { document.title = `${titulo} · Caudal Negocios`; }, [titulo]);
+  useEffect(() => { document.title = `${titulo} · Quioro Negocios`; }, [titulo]);
   return <header className="encabezado"><div className="titulo-cuenta">{antes}<div><h1>{titulo}</h1>{bajada && <p>{bajada}</p>}</div></div>{children && <div className="acciones">{children}</div>}</header>;
 }
 export function Carga({ error }: { error?: Error | null }) {
