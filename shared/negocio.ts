@@ -1,0 +1,59 @@
+// Reglas del negocio que comparten el servidor y la pantalla.
+import { MIL } from './dinero.ts';
+import { diaDe, fechaEnMes, mesDe, sumarDias, sumarMeses } from './fechas.ts';
+
+export const ROLES = { admin: 'Administrador', vendedor: 'Vendedor', consulta: 'Consulta' } as const;
+export type Rol = keyof typeof ROLES;
+export const MEDIOS = { efectivo: 'Efectivo', sinpe: 'SINPE Móvil', tarjeta: 'Tarjeta', transferencia: 'Transferencia', otro: 'Otro' } as const;
+export type Medio = keyof typeof MEDIOS;
+/** Tarifas de IVA, en centésimas de punto: 1300 es 13 %. */
+export const TASAS = [1300, 400, 200, 100, 0] as const;
+export const nombreTasa = (t: number): string => (t ? `${t / 100} %` : 'Exento');
+export const MOTIVOS = { conteo: 'Conteo físico', dano: 'Dañado o vencido', consumo: 'Consumo del negocio', devolucion: 'Devolución', otro: 'Otro' } as const;
+export type Motivo = keyof typeof MOTIVOS;
+export const UNIDADES = ['unidad', 'kg', 'g', 'litro', 'metro', 'caja', 'paquete', 'par', 'docena', 'servicio'];
+export const FORMAS = { unico: 'Un solo pago', semanal: 'Cada semana', quincenal: 'Cada quincena', mensual: 'Cada mes' } as const;
+export type Forma = keyof typeof FORMAS;
+
+export interface Entrada { cantidad: number; precio: number; descuento: number; tasa: number }
+export interface Calculo { bruto: number; total: number; impuesto: number; base: number }
+/** El precio es el que paga el cliente, con el IVA incluido; aquí se separa. `null` si el descuento pasa el valor de la línea o el monto es desmedido. */
+export function calcularLinea({ cantidad, precio, descuento, tasa }: Entrada): Calculo | null {
+  if (cantidad * precio > Number.MAX_SAFE_INTEGER) return null;
+  const bruto = Math.round(cantidad * precio / MIL);
+  const total = bruto - descuento;
+  if (total < 0) return null;
+  const base = Math.round(total * 10_000 / (10_000 + tasa));
+  return { bruto, total, base, impuesto: total - base };
+}
+
+/** Costo promedio ponderado después de una entrada. Si no quedaba nada, manda el costo nuevo. */
+export function costoPromedio(existencia: number, costo: number, cantidad: number, costoLinea: number): number {
+  const antes = Math.max(existencia, 0);
+  return antes + cantidad > 0 ? Math.round((antes * costo / MIL + costoLinea) * MIL / (antes + cantidad)) : costo;
+}
+
+export interface Cuota { n: number; fecha: string; monto: number }
+/** Reparte el saldo en partes iguales; los céntimos que sobran van en la última. */
+export function crearCuotas(saldo: number, forma: Forma, cuantas: number, primera: string): Cuota[] {
+  const n = forma === 'unico' ? 1 : cuantas;
+  const parte = Math.floor(saldo / n);
+  return Array.from({ length: n }, (_, i) => ({
+    n: i + 1, monto: i === n - 1 ? saldo - parte * (n - 1) : parte,
+    fecha: forma === 'mensual' ? fechaEnMes(sumarMeses(mesDe(primera), i), diaDe(primera)) : sumarDias(primera, i * (forma === 'semanal' ? 7 : 15)),
+  }));
+}
+export interface CuotaVista extends Cuota { pagado: number; estado: 'pagada' | 'parcial' | 'vencida' | 'pendiente' }
+/** Lo abonado cubre primero las cuotas más viejas. No se guarda: siempre se calcula. */
+export function estadoCuotas(cuotas: Cuota[], abonado: number, hoy: string): CuotaVista[] {
+  let queda = abonado;
+  return cuotas.map((c) => {
+    const pagado = Math.min(queda, c.monto);
+    queda -= pagado;
+    return { ...c, pagado, estado: pagado >= c.monto ? 'pagada' : c.fecha < hoy ? 'vencida' : pagado > 0 ? 'parcial' : 'pendiente' };
+  });
+}
+export function atraso(cuotas: Cuota[], abonado: number, hoy: string): { vencido: number; proxima: string | null } {
+  const lista = estadoCuotas(cuotas, abonado, hoy);
+  return { vencido: lista.filter((c) => c.estado === 'vencida').reduce((t, c) => t + c.monto - c.pagado, 0), proxima: lista.find((c) => c.estado !== 'pagada')?.fecha ?? null };
+}
