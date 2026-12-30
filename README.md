@@ -1,0 +1,86 @@
+# Caudal Negocios
+
+Control de negocio para empresas pequeñas: facturas, ventas a crédito, inventario, compras, gastos, caja y reportes. Una sola instalación atiende a varias empresas y cada una ve solo lo suyo.
+
+Es de la misma familia que **Caudal Finanzas**, que lleva las finanzas personales.
+
+> La factura es un **comprobante interno**. No es un comprobante electrónico del Ministerio de Hacienda ni lo sustituye, y el PDF lo dice.
+
+## Usarlo en este equipo
+
+Requiere Node.js 24 o superior.
+
+1. Abra `Iniciar Caudal Negocios.cmd` (o ejecute `npm ci`, `npm run build` y `npm start`).
+2. La primera vez, la ventana muestra un enlace que termina en `/iniciar#…`. Ábralo y cree la cuenta del superadministrador.
+3. Después entre siempre en <http://127.0.0.1:8880>.
+
+El enlace inicial cambia en cada arranque y deja de existir al crear la cuenta.
+
+| Comando | Para qué sirve |
+| --- | --- |
+| `npm run dev` | Desarrollo, con recarga automática en el puerto 5280 |
+| `npm run demo` | Demostración con datos ficticios en el puerto 8890. No toca su base |
+| `npm test` y `npm run typecheck` | Pruebas y tipos |
+| `npm run build` | Compila la interfaz. Hágalo después de cambiar algo en `web/` |
+| `npm run respaldo` | Copia la base en `data/respaldos/`. Conserva las últimas 30 |
+
+Las opciones van en un archivo `.env`; la lista está en [Variables de entorno](docs/PUBLICAR.md#variables-de-entorno). `.env` y `data/` están en `.gitignore`: no los suba a un repositorio.
+
+## Empresas y usuarios
+
+Nadie se registra solo. El superadministrador crea la empresa y a su primer administrador, y le entrega un enlace para que ponga su contraseña. Ese administrador agrega a los demás.
+
+| Rol | Qué puede hacer |
+| --- | --- |
+| Superadministrador | Crea, suspende y borra empresas, y gestiona sus usuarios. No ve ventas ni montos desde la aplicación |
+| Administrador | Todo lo de su empresa |
+| Vendedor | Factura, cobra abonos y registra clientes. No ve costos ni ganancias, no anula y no cambia el límite de crédito |
+| Consulta | Ve la información, sin cambiar nada |
+
+- Una empresa **suspendida** conserva sus datos, pero sus usuarios no entran.
+- La sesión se cierra a los 15 minutos sin usarse.
+- En **Accesos** queda cada intento de entrar durante 180 días. En **Bitácora**, los cambios importantes.
+- Quien administre el servidor sí tiene acceso al archivo de la base.
+
+## Cómo funciona
+
+- **Facturar.** Busque el producto por nombre o lea su código de barras. Puede ser de contado o a crédito, con prima y en uno o varios pagos.
+- **Precios.** Incluyen el IVA; la factura muestra cuánto es. La tarifa es la del producto.
+- **Por cobrar.** Muestra quién debe, cuánto y qué está atrasado. El abono se aplica primero a lo que vence antes y genera un recibo.
+- **Límite de crédito.** Es opcional por cliente. Si tiene uno, no se le puede vender a crédito por encima.
+- **Compras.** Al guardarlas, los productos entran al inventario y el costo se promedia con lo que ya había.
+- **Inventario.** Cada entrada y salida queda registrada con su motivo. Los productos por acabarse salen en el resumen.
+- **Caja del día.** Es el dinero que de verdad entró y salió. Lo vendido a crédito no cuenta hasta que se cobra.
+- **Reportes.** La ganancia es lo vendido sin IVA, menos el costo y los gastos, más otros ingresos. El cuadro de IVA es una guía para su contador, no una declaración.
+- **Anular.** Las facturas, compras y recibos no se borran: se anulan con un motivo y conservan su número.
+- **Excel.** En Reportes se descargan los datos en CSV.
+
+Las facturas, los recibos y los estados de cuenta se comparten como PDF o como imagen.
+
+## Qué no incluye
+
+Facturación electrónica de Hacienda, devolución parcial de una factura, varias sucursales o bodegas y planilla.
+
+## Estructura
+
+```mermaid
+flowchart LR
+  A[Navegador] -->|cookie de sesión| S[server/ · Hono]
+  S --> D[(SQLite o Turso)]
+  C[shared/ · cálculos] --- S
+  C --- A
+```
+
+| Carpeta | Contenido |
+| --- | --- |
+| `shared/` | Dinero, fechas y reglas del negocio. Los usan el servidor y la interfaz |
+| `server/` | API, seguridad y base de datos |
+| `web/` | Interfaz en React |
+| `scripts/` | Demostración, respaldo y publicación |
+| `tests/` | Pruebas de cálculos y de la API |
+
+Los montos se guardan como enteros en céntimos y las cantidades en milésimas. Toda consulta filtra por la empresa de la sesión, nunca por un dato que envíe el navegador. Los cambios de la base van en `server/esquema.ts`, siempre como una migración nueva al final; se aplican al arrancar.
+
+## Más
+
+- [Publicarlo en un servidor](docs/PUBLICAR.md)
