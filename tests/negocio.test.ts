@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hoy, sumarDias } from '../shared/fechas.ts';
-import { cerrar, crearEmpresa, linea, producto, venta, type Json, type Persona } from './ayuda.ts';
+import { cerrar, crearEmpresa, crearUsuario, linea, producto, venta, type Json, type Persona } from './ayuda.ts';
 
 let a: Persona, n = 0;
 beforeAll(async () => { ({ admin: a } = await crearEmpresa('Negocio', 'dueno@prueba.test')); });
@@ -205,6 +205,48 @@ describe('inventario', () => {
   it('no repite el código de barras', async () => {
     await nuevo(0, { barras: 'REP' });
     expect((await a.pedir('POST', '/productos', producto(a, { barras: 'REP' }))).estado).toBe(409);
+  });
+});
+
+describe('cotizaciones', () => {
+  const cotizar = (lineas: object[], x: object = {}) => ({ llave: crypto.randomUUID(), cliente: 'Interesado', vence: sumarDias(hoy(), 15), nota: '', lineas, ...x });
+  it('no toca el inventario y al facturarla queda unida a su factura una sola vez', async () => {
+    const p = await nuevo(10);
+    const x = cotizar([linea(p, 3, 113_000, 39_000)]);
+    const [q, otra] = await Promise.all([a.hacer('/cotizaciones', x), a.hacer('/cotizaciones', x)]);
+    expect(otra.id).toBe(q.id);
+    expect(q.numero).toMatch(/^COT-\d{6}$/);
+    expect(await hay(p)).toBe(10);
+    let d = await a.ver(`/cotizaciones/${q.id}`);
+    expect([d.total, d.subtotal, d.impuesto, d.cliente, d.estado]).toEqual([300_000, 265_487, 34_513, 'Interesado', 'pendiente']);
+    await a.hacer(`/cotizaciones/${q.id}`, { ...cotizar([linea(p, 2, 113_000)]), llave: undefined, cliente: 'Otra persona' }, 'PUT');
+    const v = await a.hacer('/ventas', venta([linea(p, 2, 113_000)], { cotizacion_id: q.id }));
+    expect(await hay(p)).toBe(8);
+    d = await a.ver(`/cotizaciones/${q.id}`);
+    expect([d.estado, d.factura.id, d.total, d.cliente, d.lineas.length]).toEqual(['facturada', v.id, 226_000, 'Otra persona', 1]);
+    expect((await a.ver('/cotizaciones?ver=facturada')).lista.map((k: Json) => k.id)).toContain(q.id);
+    expect((await a.ver('/cotizaciones?ver=pendiente')).lista.map((k: Json) => k.id)).not.toContain(q.id);
+    expect((await a.pedir('POST', '/ventas', venta([linea(p, 2, 113_000)], { cotizacion_id: q.id }))).estado).toBe(409);
+    expect((await a.pedir('DELETE', `/cotizaciones/${q.id}`)).estado).toBe(409);
+    expect(await hay(p)).toBe(8);
+    // Si la factura se anula, la cotización vuelve a quedar disponible.
+    await a.hacer(`/ventas/${v.id}/anular`, { motivo: 'Error' });
+    expect((await a.ver(`/cotizaciones/${q.id}`)).estado).toBe('pendiente');
+    expect((await a.pedir('DELETE', `/productos/${p}`)).estado).toBe(409);
+    await a.hacer(`/cotizaciones/${q.id}`, undefined, 'DELETE');
+    expect((await a.pedir('GET', `/cotizaciones/${q.id}`)).estado).toBe(404);
+  });
+  it('cada empresa ve solo las suyas y consulta no puede crearlas', async () => {
+    const p = await nuevo(1);
+    const q = await a.hacer('/cotizaciones', cotizar([linea(p, 1, 113_000)]));
+    const { admin: z } = await crearEmpresa('Ajena', 'ajena-cot@prueba.test');
+    for (const [m, r, b] of [['GET', `/cotizaciones/${q.id}`], ['DELETE', `/cotizaciones/${q.id}`]] as [string, string, unknown?][]) expect((await z.pedir(m, r, b)).estado).toBe(404);
+    const suyo = (await z.hacer('/productos', producto(z, { inicial: 5_000 }))).id;
+    expect((await z.pedir('POST', '/ventas', venta([linea(suyo, 1, 113_000)], { cotizacion_id: q.id }))).estado).toBe(404);
+    expect((await z.pedir('POST', '/cotizaciones', cotizar([linea(p, 1, 113_000)]))).estado).toBe(422);
+    const mira = await crearUsuario(a, 'consulta', 'mira-cot@prueba.test');
+    expect((await mira.pedir('POST', '/cotizaciones', cotizar([linea(p, 1, 113_000)]))).estado).toBe(403);
+    expect((await a.pedir('POST', '/cotizaciones', cotizar([linea(p, 1, 113_000)], { vence: sumarDias(hoy(), -1) }))).estado).toBe(422);
   });
 });
 
