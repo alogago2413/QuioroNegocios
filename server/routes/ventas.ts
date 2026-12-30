@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { MIL } from '../../shared/dinero.ts';
 import { horaLocal, hoy } from '../../shared/fechas.ts';
-import { crearCuotas, estadoCuotas, FORMAS, type Cuota, type Forma } from '../../shared/negocio.ts';
+import { crearCuotas, estadoCuotas, FORMAS, repartir, type Cuota, type Forma } from '../../shared/negocio.ts';
 import { fecha, fechaPasada, llave, medio, monto, montoPositivo, opcional, ref, texto } from '../campos.ts';
 import { cartera } from '../cartera.ts';
 import { insertar, obtener, parecido, siguiente } from '../datos.ts';
@@ -62,10 +62,11 @@ ventas.post('/', permitir('admin', 'vendedor'), async (c) => {
       if (cliente.limite && debe + x.total - d.prima > cliente.limite) throw new ErrorApi(409, `${cliente.nombre} pasaría su límite de crédito. El administrador puede cambiarlo en su ficha.`);
     }
     const saldo = credito ? x.total - d.prima : 0;
+    if (credito && d.forma !== 'unico' && d.cuotas > saldo) throw new ErrorApi(422, 'Son demasiados pagos para ese monto.');
     const costos = x.lineas.map((l) => Math.round(l.p.costo * l.cantidad / MIL));
     const numero = await siguiente(t, e, 'sig_factura');
     const id = await insertar(t, 'ventas', e, {
-      numero, llave: d.llave, cliente_id: cliente?.id ?? null, cliente: cliente?.nombre ?? 'Cliente de contado', fecha: dia, hora: horaLocal(), tipo: d.tipo, subtotal: x.subtotal, descuento: x.descuento, impuesto: x.impuesto,
+      numero, llave: d.llave, cliente_id: cliente?.id ?? null, cliente: cliente?.nombre ?? 'Cliente de contado', fecha: dia, hora: horaLocal(), tipo: d.tipo, forma: credito ? d.forma : '', subtotal: x.subtotal, descuento: x.descuento, impuesto: x.impuesto,
       total: x.total, costo: costos.reduce((s, n) => s + n, 0), prima: credito ? d.prima : 0, saldo, nota: d.nota, user_id: u.id, usuario: u.nombre,
     });
     for (const [i, l] of x.lineas.entries()) {
@@ -100,7 +101,7 @@ ventas.post('/:id/anular', permitir('admin'), async (c) => {
   return c.json({ ok: true });
 });
 
-/** Abonos de clientes. Con `venta_id` va a esa factura; sin ella, cubre primero lo que vence antes. */
+/** Abonos de clientes. Con `venta_id` va a esa factura; sin ella, se reparte entre todas: primero lo que vence antes. */
 export const cobranza = new Hono<Entorno>();
 cobranza.get('/', async (c) => c.json(await cartera(db, c.get('empresa'), hoy())));
 cobranza.post('/', permitir('admin', 'vendedor'), async (c) => {
@@ -120,13 +121,9 @@ cobranza.post('/', permitir('admin', 'vendedor'), async (c) => {
     if (elegidas.some((v) => v.fecha > dia)) throw new ErrorApi(422, 'La fecha del abono es anterior a la factura.');
     const antes = deben.reduce((s, v) => s + v.saldo, 0);
     const id = await insertar(t, 'recibos', e, { numero: await siguiente(t, e, 'sig_recibo'), llave: d.llave, cliente_id: cliente.id, cliente: cliente.nombre, fecha: dia, monto: d.monto, medio: d.medio, saldo_antes: antes, saldo_despues: antes - d.monto, nota: d.nota, usuario: u.nombre });
-    let queda = d.monto;
-    for (const v of elegidas) {
-      const parte = Math.min(queda, v.saldo);
-      if (!parte) break;
-      await insertar(t, 'cobros', e, { venta_id: v.id, recibo_id: id, fecha: dia, monto: parte, medio: d.medio });
-      await t.correr('UPDATE ventas SET saldo = saldo - ? WHERE id = ? AND empresa_id = ?', [parte, v.id, e]);
-      queda -= parte;
+    for (const [venta_id, parte] of repartir(elegidas, d.monto)) {
+      await insertar(t, 'cobros', e, { venta_id, recibo_id: id, fecha: dia, monto: parte, medio: d.medio });
+      await t.correr('UPDATE ventas SET saldo = saldo - ? WHERE id = ? AND empresa_id = ?', [parte, venta_id, e]);
     }
     return { id };
   });

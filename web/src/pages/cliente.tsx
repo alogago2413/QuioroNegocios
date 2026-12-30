@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { FileText, HandCoins, Pencil } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { MEDIOS } from '../../../shared/negocio.ts';
+import { leToca, MEDIOS } from '../../../shared/negocio.ts';
 import { usar, usarAccion } from '../api.ts';
 import { fechaTexto, usarNegocio } from '../contexto.ts';
 import type { ClienteDetalle, ReciboFila } from '../tipos.ts';
@@ -46,7 +46,7 @@ export default function ClientePagina() {
         </div>
       </div>
       {que === 'editar' && <EditorCliente cliente={c} cerrar={cerrar} />}
-      {que === 'abono' && <Abonar cliente_id={c.id} cliente={c.nombre} saldo={c.saldo} cerrar={cerrar} listo={setRecibo} />}
+      {que === 'abono' && <Abonar cliente_id={c.id} cliente={c.nombre} saldo={c.saldo} toca={leToca(c.deben)} cerrar={cerrar} listo={setRecibo} />}
       {que === 'estado' && <VerEstado cliente={c} cerrar={cerrar} />}
       {que === 'borrar' && <Borrar que={c.nombre} ruta={`/clientes/${c.id}`} listo="Cliente borrado" cerrar={cerrar} despues={() => navegar('/clientes', { replace: true })}>No tiene facturas ni abonos. No se puede deshacer.</Borrar>}
       {anular && <Confirmar titulo={`Anular el recibo ${anular.numero}`} boton="Anular" cerrar={() => setAnular(null)} ocupado={accion.isPending} aceptar={() => accion.mutate({ ruta: `/cobranza/recibos/${anular.id}/anular`, listo: 'Recibo anulado' }, { onSuccess: () => setAnular(null) })}><p>El cliente vuelve a deber <Dinero v={anular.monto} /> y ese dinero sale de la caja del {fechaTexto(anular.fecha)}.</p></Confirmar>}

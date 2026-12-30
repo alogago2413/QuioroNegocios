@@ -1,6 +1,6 @@
 // Reglas del negocio que comparten el servidor y la pantalla.
 import { MIL } from './dinero.ts';
-import { diaDe, fechaEnMes, mesDe, sumarDias, sumarMeses } from './fechas.ts';
+import { diaDe, diasDelMes, fechaEnMes, mesDe, sumarDias, sumarMeses } from './fechas.ts';
 
 export const ROLES = { admin: 'Administrador', vendedor: 'Vendedor', consulta: 'Consulta' } as const;
 export type Rol = keyof typeof ROLES;
@@ -12,8 +12,10 @@ export const nombreTasa = (t: number): string => (t ? `${t / 100} %` : 'Exento')
 export const MOTIVOS = { conteo: 'Conteo físico', dano: 'Dañado o vencido', consumo: 'Consumo del negocio', devolucion: 'Devolución', otro: 'Otro' } as const;
 export type Motivo = keyof typeof MOTIVOS;
 export const UNIDADES = ['unidad', 'kg', 'g', 'litro', 'metro', 'caja', 'paquete', 'par', 'docena', 'servicio'];
-export const FORMAS = { unico: 'Un solo pago', semanal: 'Cada semana', quincenal: 'Cada quincena', mensual: 'Cada mes' } as const;
+export const FORMAS = { semanal: 'Semanas', quincenal: 'Quincenas', mensual: 'Meses', unico: 'Una fecha' } as const;
 export type Forma = keyof typeof FORMAS;
+const PLAZO: Record<Forma, [string, string]> = { semanal: ['semana', 'semanas'], quincenal: ['quincena', 'quincenas'], mensual: ['mes', 'meses'], unico: ['pago', 'pagos'] };
+export const plazo = (forma: Forma, n: number): string => `${n} ${PLAZO[forma][n === 1 ? 0 : 1]}`;
 
 export interface Entrada { cantidad: number; precio: number; descuento: number; tasa: number }
 export interface Calculo { bruto: number; total: number; impuesto: number; base: number }
@@ -34,13 +36,25 @@ export function costoPromedio(existencia: number, costo: number, cantidad: numbe
 }
 
 export interface Cuota { n: number; fecha: string; monto: number }
-/** Reparte el saldo en partes iguales; los céntimos que sobran van en la última. */
+/** Fecha del pago `i`, contando desde cero. Las quincenas son dos por mes: del 15 pasa al 30, o al último día si el mes es más corto. */
+export function fechaPago(forma: Forma, primera: string, i: number): string {
+  if (forma === 'unico' || i === 0) return primera;
+  if (forma === 'semanal') return sumarDias(primera, i * 7);
+  const mes = mesDe(primera), dia = diaDe(primera);
+  if (forma === 'mensual') return fechaEnMes(sumarMeses(mes, i), dia);
+  const d = dia === diasDelMes(mes) ? 30 : dia;
+  const mitad = (d > 15 ? 1 : 0) + i; // cuántas quincenas van desde el inicio del mes
+  return fechaEnMes(sumarMeses(mes, Math.floor(mitad / 2)), (d > 15 ? d - 15 : d) + (mitad % 2) * 15);
+}
+/** Si no se indica otra fecha, el primer pago es un periodo después de la venta. */
+export const primerPago = (forma: Forma, venta: string): string => fechaPago(forma === 'unico' ? 'mensual' : forma, venta, 1);
+/** Reparte el saldo en partes iguales, en colones enteros; lo que sobra va en la última. */
 export function crearCuotas(saldo: number, forma: Forma, cuantas: number, primera: string): Cuota[] {
   const n = forma === 'unico' ? 1 : cuantas;
-  const parte = Math.floor(saldo / n);
+  const parte = Math.floor(saldo / n / 100) * 100 || Math.floor(saldo / n);
   return Array.from({ length: n }, (_, i) => ({
     n: i + 1, monto: i === n - 1 ? saldo - parte * (n - 1) : parte,
-    fecha: forma === 'mensual' ? fechaEnMes(sumarMeses(mesDe(primera), i), diaDe(primera)) : sumarDias(primera, i * (forma === 'semanal' ? 7 : 15)),
+    fecha: fechaPago(forma, primera, i),
   }));
 }
 export interface CuotaVista extends Cuota { pagado: number; estado: 'pagada' | 'parcial' | 'vencida' | 'pendiente' }
@@ -53,7 +67,23 @@ export function estadoCuotas(cuotas: Cuota[], abonado: number, hoy: string): Cuo
     return { ...c, pagado, estado: pagado >= c.monto ? 'pagada' : c.fecha < hoy ? 'vencida' : pagado > 0 ? 'parcial' : 'pendiente' };
   });
 }
-export function atraso(cuotas: Cuota[], abonado: number, hoy: string): { vencido: number; proxima: string | null } {
+export function atraso(cuotas: Cuota[], abonado: number, hoy: string): { vencido: number; proxima: string | null; faltan: { fecha: string; monto: number }[] } {
   const lista = estadoCuotas(cuotas, abonado, hoy);
-  return { vencido: lista.filter((c) => c.estado === 'vencida').reduce((t, c) => t + c.monto - c.pagado, 0), proxima: lista.find((c) => c.estado !== 'pagada')?.fecha ?? null };
+  const faltan = lista.filter((c) => c.estado !== 'pagada').map((c) => ({ fecha: c.fecha, monto: c.monto - c.pagado }));
+  return { faltan, vencido: lista.filter((c) => c.estado === 'vencida').reduce((t, c) => t + c.monto - c.pagado, 0), proxima: faltan[0]?.fecha ?? null };
 }
+/** Reparte un abono entre varias facturas, pago por pago: primero lo que vence antes. */
+export function repartir(facturas: { id: number; faltan: { fecha: string; monto: number }[] }[], abono: number): Map<number, number> {
+  const partes = new Map<number, number>();
+  let queda = abono;
+  for (const p of facturas.flatMap((f) => f.faltan.map((x) => ({ ...x, id: f.id }))).sort((a, b) => a.fecha.localeCompare(b.fecha) || a.id - b.id)) {
+    const parte = Math.min(queda, p.monto);
+    if (!parte) break;
+    partes.set(p.id, (partes.get(p.id) ?? 0) + parte);
+    queda -= parte;
+  }
+  return partes;
+}
+/** Lo que al cliente le toca pagar ya: todo lo atrasado o, si está al día, el próximo pago. */
+export const leToca = (facturas: { vencido: number; faltan: { fecha: string; monto: number }[] }[]): number =>
+  facturas.reduce((s, f) => s + f.vencido, 0) || (facturas.flatMap((f) => f.faltan).sort((a, b) => a.fecha.localeCompare(b.fecha))[0]?.monto ?? 0);

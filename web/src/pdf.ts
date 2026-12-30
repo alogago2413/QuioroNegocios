@@ -4,7 +4,7 @@ import pdfMake from 'pdfmake/build/pdfmake.js';
 import type { Content, TableCell, TDocumentDefinitions } from 'pdfmake/interfaces';
 import { conUnidad, formatoDinero } from '../../shared/dinero.ts';
 import { fechaLarga, hoy } from '../../shared/fechas.ts';
-import { MEDIOS, nombreTasa } from '../../shared/negocio.ts';
+import { MEDIOS, nombreTasa, plazo } from '../../shared/negocio.ts';
 import { fechaTexto } from './contexto.ts';
 import type { ClienteDetalle, Empresa, Recibo, Venta } from './tipos.ts';
 
@@ -57,7 +57,7 @@ export function pdfFactura(v: Venta, e: Empresa): Promise<Blob> {
     ...(v.anulada ? [anulado(v.motivo)] : []),
     { table: { widths: ['*', 130, 130], body: [[
       dato('Cliente', renglones([v.cliente, c?.cedula ? `Cédula ${c.cedula}` : '', c?.telefono ?? '', c?.direccion ?? ''])),
-      dato('Condición', v.tipo === 'credito' ? 'Crédito' : `Contado${formas ? `, ${formas.toLowerCase()}` : ''}`), dato('Atendió', v.usuario),
+      dato('Condición', v.tipo === 'credito' ? `Crédito${v.forma && v.forma !== 'unico' && v.cuotas.length ? ` a ${plazo(v.forma, v.cuotas.length)}` : ''}` : `Contado${formas ? `, ${formas.toLowerCase()}` : ''}`), dato('Atendió', v.usuario),
     ].map((x) => ({ ...(x as object), fillColor: FONDO, margin: [8, 7, 8, 7] })) as TableCell[]] }, layout: 'noBorders', margin: [0, 0, 0, 14] },
     { table: { headerRows: 1, dontBreakRows: true, widths: [58, '*', 72, ...(conDescuento ? [66] : []), ...(conIva ? [40] : []), 82], body: [
       cabecera(['Cantidad', 'Descripción'], ['Precio', ...(conDescuento ? ['Descuento'] : []), ...(conIva ? ['IVA'] : []), 'Total']),

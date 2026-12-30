@@ -102,6 +102,13 @@ export const MIGRACIONES: string[][] = [[
 ], [
   // Hasta cuándo sirve la contraseña temporal. En 0, la contraseña ya la escogió su dueño.
   'ALTER TABLE usuarios ADD COLUMN clave_temporal INTEGER NOT NULL DEFAULT 0',
+], [
+  // Cómo se pactó el crédito: semanal, quincenal, mensual o unico. Vacío en las de contado.
+  "ALTER TABLE ventas ADD COLUMN forma TEXT NOT NULL DEFAULT ''",
+], [
+  // Con qué entra la persona: nombre.apellido.empresa. Vacío entra con su correo, como el superadministrador.
+  "ALTER TABLE usuarios ADD COLUMN usuario TEXT NOT NULL DEFAULT ''",
+  "CREATE UNIQUE INDEX ix_usuarios_usuario ON usuarios(usuario) WHERE usuario <> ''",
 ]];
 
 /** Todo lo de una empresa, en el orden en que se puede borrar. */

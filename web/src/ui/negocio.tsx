@@ -70,12 +70,12 @@ export function EditorProveedor({ proveedor, cerrar, listo }: { proveedor?: Prov
 }
 
 /** Abono de un cliente: a una factura o a todo lo que debe. */
-export function Abonar({ cliente_id, cliente, saldo, venta, cerrar, listo }: { cliente_id: number; cliente: string; saldo: number; venta?: { id: number; numero: string }; cerrar: () => void; listo: (recibo: number) => void }) {
+export function Abonar({ cliente_id, cliente, saldo, toca, venta, cerrar, listo }: { cliente_id: number; cliente: string; saldo: number; /** Lo atrasado o el próximo pago: es lo que se propone cobrar. */ toca: number; venta?: { id: number; numero: string }; cerrar: () => void; listo: (recibo: number) => void }) {
   const { admin } = usarNegocio();
   const accion = usarAccion();
   const [llave] = useState(() => crypto.randomUUID());
-  return <Ventana titulo={`Abono de ${cliente}`} cerrar={cerrar}><Formulario cerrar={cerrar} ocupado={accion.isPending} boton="Registrar abono" inicial={{ monto: 0, medio: 'efectivo', fecha: hoy(), nota: '' }}
-    campos={[{ n: 'monto', e: 'Cuánto paga', t: 'monto', grande: true, ayuda: <>{venta ? `Debe de la factura ${venta.numero}` : 'Debe en total'}: <Dinero v={saldo} />.{!venta && ' Se aplica primero a lo que vence antes.'}</> }, { n: 'medio', e: 'Forma de pago', t: 'lista', op: OPCIONES_MEDIO, media: true }, { n: 'fecha', e: 'Fecha', t: 'fecha', media: true, si: () => admin }, { n: 'nota', e: 'Nota', t: 'texto', max: 300, opcional: true }]}
+  return <Ventana titulo={`Abono de ${cliente}`} cerrar={cerrar}><Formulario cerrar={cerrar} ocupado={accion.isPending} boton="Registrar abono" inicial={{ monto: toca, medio: 'efectivo', fecha: hoy(), nota: '' }}
+    campos={[{ n: 'monto', e: 'Cuánto paga', t: 'monto', grande: true, ayuda: <>Ahora le toca <Dinero v={toca} />. {venta ? `Debe de la factura ${venta.numero}` : 'Debe en total'}: <Dinero v={saldo} />.{!venta && ' Se aplica primero a lo que vence antes.'}</> }, { n: 'medio', e: 'Forma de pago', t: 'lista', op: OPCIONES_MEDIO, media: true }, { n: 'fecha', e: 'Fecha', t: 'fecha', media: true, si: () => admin }, { n: 'nota', e: 'Nota', t: 'texto', max: 300, opcional: true }]}
     guardar={(v) => accion.mutate({ ruta: '/cobranza', cuerpo: { ...v, llave, cliente_id, venta_id: venta?.id ?? null }, listo: 'Abono registrado' }, { onSuccess: (r) => { cerrar(); listo(Number(r.id)); } })} /></Ventana>;
 }
 /** Anular pide siempre el motivo: queda en la bitácora. */

@@ -3,7 +3,7 @@ import { FileText, HandCoins } from 'lucide-react';
 import { Link, useParams } from 'react-router';
 import { conUnidad, formatoDinero } from '../../../shared/dinero.ts';
 import { fechaLarga } from '../../../shared/fechas.ts';
-import { MEDIOS, nombreTasa } from '../../../shared/negocio.ts';
+import { leToca, MEDIOS, nombreTasa, plazo } from '../../../shared/negocio.ts';
 import { usar } from '../api.ts';
 import { cuando, fechaTexto, usarNegocio } from '../contexto.ts';
 import type { Venta } from '../tipos.ts';
@@ -45,12 +45,12 @@ export default function VentaPagina() {
             {v.tipo === 'credito' && !v.anulada && <>{v.prima > 0 && <div><dt>Prima</dt><dd><Dinero v={v.prima} /></dd></div>}{abonado > 0 && <div><dt>Abonado</dt><dd><Dinero v={abonado} /></dd></div>}<div><dt><b>Debe</b></dt><dd><b><Dinero v={v.saldo} /></b></dd></div></>}
             {veCostos && !v.anulada && <div><dt>Ganancia</dt><dd><Dinero v={ganancia} tono="auto" /></dd></div>}
           </dl></section>
-          <section className="panel"><h2>Cliente</h2><dl className="datos"><div><dt>Nombre</dt><dd>{v.cliente_id ? <Link to={`/clientes/${v.cliente_id}`}>{v.cliente}</Link> : v.cliente}</dd></div>{v.contacto?.telefono && <div><dt>Teléfono</dt><dd>{v.contacto.telefono}</dd></div>}<div><dt>Condición</dt><dd>{v.tipo === 'credito' ? 'Crédito' : 'Contado'}</dd></div><div><dt>Atendió</dt><dd>{v.usuario}</dd></div>{v.nota && <div><dt>Nota</dt><dd>{v.nota}</dd></div>}</dl></section>
+          <section className="panel"><h2>Cliente</h2><dl className="datos"><div><dt>Nombre</dt><dd>{v.cliente_id ? <Link to={`/clientes/${v.cliente_id}`}>{v.cliente}</Link> : v.cliente}</dd></div>{v.contacto?.telefono && <div><dt>Teléfono</dt><dd>{v.contacto.telefono}</dd></div>}<div><dt>Condición</dt><dd>{v.tipo === 'credito' ? `Crédito${v.forma && v.forma !== 'unico' && v.cuotas.length ? ` a ${plazo(v.forma, v.cuotas.length)}` : ''}` : 'Contado'}</dd></div><div><dt>Atendió</dt><dd>{v.usuario}</dd></div>{v.nota && <div><dt>Nota</dt><dd>{v.nota}</dd></div>}</dl></section>
           {admin && !v.anulada && <button type="button" className="boton texto-peligro" onClick={() => setQue('anular')}>Anular la factura</button>}
         </div>
       </div>
       {que === 'pdf' && <VerFactura id={v.id} numero={v.numero} cerrar={cerrar} />}
-      {que === 'abono' && v.cliente_id && <Abonar cliente_id={v.cliente_id} cliente={v.cliente} saldo={v.saldo} venta={v} cerrar={cerrar} listo={setRecibo} />}
+      {que === 'abono' && v.cliente_id && <Abonar cliente_id={v.cliente_id} cliente={v.cliente} saldo={v.saldo} toca={leToca([{ vencido: v.cuotas.filter((q) => q.estado === 'vencida').reduce((s, q) => s + q.monto - q.pagado, 0), faltan: v.cuotas.filter((q) => q.estado !== 'pagada').map((q) => ({ fecha: q.fecha, monto: q.monto - q.pagado })) }])} venta={v} cerrar={cerrar} listo={setRecibo} />}
       {que === 'anular' && <Anular que={`la factura ${v.numero}`} ruta={`/ventas/${v.id}/anular`} cerrar={cerrar}>Los productos vuelven al inventario y el dinero deja de contar en la caja. No se puede deshacer.</Anular>}
       {recibo > 0 && <VerRecibo id={recibo} cerrar={() => setRecibo(0)} />}
     </>

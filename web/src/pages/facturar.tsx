@@ -2,10 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { CircleCheck, FileText, Plus, UserPlus } from 'lucide-react';
 import { Link } from 'react-router';
 import { formatoDinero } from '../../../shared/dinero.ts';
-import { hoy, sumarDias } from '../../../shared/fechas.ts';
-import { crearCuotas, FORMAS, type Forma, type Medio } from '../../../shared/negocio.ts';
+import { fechaLarga, hoy } from '../../../shared/fechas.ts';
+import { crearCuotas, FORMAS, plazo, primerPago, type Forma, type Medio } from '../../../shared/negocio.ts';
 import { usar, usarAccion } from '../api.ts';
-import { fechaTexto, usarNegocio } from '../contexto.ts';
+import { usarNegocio } from '../contexto.ts';
 import type { Cliente, Producto } from '../tipos.ts';
 import { CampoMonto, CampoSugerido, Carga, Dinero, Encabezado, Pestanas, Vacio } from '../ui/base.tsx';
 import { CampoFecha } from '../ui/fecha.tsx';
@@ -13,8 +13,8 @@ import { VerFactura } from '../ui/documentos.tsx';
 import { EditorCliente, EditorProducto, OPCIONES_MEDIO } from '../ui/negocio.tsx';
 import { agregarRenglon, BuscadorProducto, Renglones, resumenIva, sumarRenglones, type Renglon } from '../ui/renglones.tsx';
 
-interface Borrador { llave: string; lineas: Renglon[]; tipo: 'contado' | 'credito'; medio: Medio; cliente: string; prima: number; forma: Forma; cuotas: number; primera: string; fecha: string; nota: string; recibido: number }
-const vacio = (): Borrador => ({ llave: crypto.randomUUID(), lineas: [], tipo: 'contado', medio: 'efectivo', cliente: '', prima: 0, forma: 'unico', cuotas: 3, primera: sumarDias(hoy(), 30), fecha: hoy(), nota: '', recibido: 0 });
+interface Borrador { llave: string; lineas: Renglon[]; tipo: 'contado' | 'credito'; medio: Medio; cliente: string; prima: number; forma: Forma; cuotas: number; /** Vacía: un periodo después de la venta. */ primera: string; fecha: string; nota: string; recibido: number }
+const vacio = (): Borrador => ({ llave: crypto.randomUUID(), lineas: [], tipo: 'contado', medio: 'efectivo', cliente: '', prima: 0, forma: 'mensual', cuotas: 1, primera: '', fecha: hoy(), nota: '', recibido: 0 });
 const leer = (clave: string): Borrador => { try { const x = JSON.parse(sessionStorage.getItem(clave) ?? 'null') as Borrador | null; return x?.lineas.length ? { ...vacio(), ...x } : vacio(); } catch { return vacio(); } };
 
 export default function Facturar() {
@@ -58,10 +58,11 @@ export default function Facturar() {
   const t = sumarRenglones(lineas, Boolean(empresa.cobra_iva));
   const credito = b.tipo === 'credito';
   const saldo = credito ? Math.max(t.total - b.prima, 0) : 0;
-  const cuotas = credito && saldo && b.primera ? crearCuotas(saldo, b.forma, b.cuotas || 1, b.primera) : [];
+  const primera = b.primera || primerPago(b.forma, b.fecha || hoy());
+  const cuotas = credito && saldo ? crearCuotas(saldo, b.forma, b.cuotas || 1, primera) : [];
   const vuelto = !credito && b.medio === 'efectivo' && b.recibido > t.total ? b.recibido - t.total : 0;
-  const falta = !lineas.length ? 'Agregue al menos un producto.' : t.malo ? 'Revise las cantidades, los precios y los descuentos.' : desconocido ? 'Escoja el cliente de la lista o créelo.' : credito && !cliente ? 'Para vender a crédito escoja el cliente.' : credito && b.prima >= t.total ? 'La prima cubre todo: márquela de contado.' : credito && b.primera < b.fecha ? 'El primer pago no puede ser antes de la venta.' : '';
-  const cobrar = () => accion.mutate({ ruta: '/ventas', cuerpo: { llave: b.llave, cliente_id: cliente?.id ?? null, fecha: b.fecha, tipo: b.tipo, medio: b.medio, nota: b.nota, lineas, prima: credito ? b.prima : 0, forma: b.forma, cuotas: b.forma === 'unico' ? 1 : b.cuotas || 1, primera: credito ? b.primera : undefined } },
+  const falta = !lineas.length ? 'Agregue al menos un producto.' : t.malo ? 'Revise las cantidades, los precios y los descuentos.' : desconocido ? 'Escoja el cliente de la lista o créelo.' : credito && !cliente ? 'Para vender a crédito escoja el cliente.' : credito && b.prima >= t.total ? 'La prima cubre todo: márquela de contado.' : credito && b.forma !== 'unico' && !b.cuotas ? 'Indique en cuántos pagos.' : credito && primera < b.fecha ? 'El primer pago no puede ser antes de la venta.' : '';
+  const cobrar = () => accion.mutate({ ruta: '/ventas', cuerpo: { llave: b.llave, cliente_id: cliente?.id ?? null, fecha: b.fecha, tipo: b.tipo, medio: b.medio, nota: b.nota, lineas, prima: credito ? b.prima : 0, forma: b.forma, cuotas: b.forma === 'unico' ? 1 : b.cuotas || 1, primera: credito ? primera : undefined } },
     { onSuccess: (r) => { setHecha({ id: Number(r.id), numero: String(r.numero), total: t.total, vuelto, saldo }); setB(vacio()); } });
   return (
     <>
@@ -77,10 +78,12 @@ export default function Facturar() {
           <Pestanas etiqueta="Condición" valor={b.tipo} cambiar={(tipo) => poner({ tipo })} opciones={[['contado', 'De contado'], ['credito', 'A crédito']]} />
           {credito && <>
             <div className="campo"><label htmlFor="prima">Prima<i> (opcional)</i></label><CampoMonto id="prima" valor={b.prima} cambiar={(prima) => poner({ prima })} /></div>
-            <div className="campo"><label htmlFor="forma">Cómo paga lo demás</label><select id="forma" value={b.forma} onChange={(e) => poner({ forma: e.target.value as Forma })}>{Object.entries(FORMAS).map(([k, x]) => <option key={k} value={k}>{x}</option>)}</select></div>
-            {b.forma !== 'unico' && <div className="campo"><label htmlFor="cuotas">Cuántos pagos</label><input id="cuotas" type="number" inputMode="numeric" min={1} max={120} required value={b.cuotas || ''} onChange={(e) => poner({ cuotas: Math.min(120, Math.max(0, Math.trunc(Number(e.target.value)))) })} /></div>}
-            <div className="campo"><label htmlFor="primera">{b.forma === 'unico' ? 'Fecha de pago' : 'Primer pago'}</label><CampoFecha id="primera" required valor={b.primera} cambiar={(primera) => poner({ primera })} /></div>
-            {cuotas.length > 1 && <small>{cuotas.length} pagos de {formatoDinero(cuotas[0]!.monto)}. El último, el {fechaTexto(cuotas.at(-1)!.fecha)}.</small>}
+            <div className="campo" role="group" aria-label="Plazo"><span className="rotulo">En cuánto tiempo paga</span>
+              <div className="plazo">{b.forma !== 'unico' && <input type="number" inputMode="numeric" min={1} max={120} required aria-label={`Cuántas ${FORMAS[b.forma].toLowerCase()}`} value={b.cuotas || ''} onChange={(e) => poner({ cuotas: Math.min(120, Math.max(0, Math.trunc(Number(e.target.value)))) })} />}
+                <select aria-label="Semanas, quincenas o meses" value={b.forma} onChange={(e) => poner({ forma: e.target.value as Forma, primera: '' })}>{Object.entries(FORMAS).map(([k, x]) => <option key={k} value={k}>{x}</option>)}</select></div></div>
+            <div className="campo"><label htmlFor="primera">{b.forma === 'unico' ? 'Fecha de pago' : 'Primer pago'}</label><CampoFecha id="primera" required valor={primera} cambiar={(x) => poner({ primera: x })} /></div>
+            {cuotas.length > 0 && <section className="plan" aria-label="Plan de pagos"><b>{b.forma === 'unico' ? 'Un solo pago' : plazo(b.forma, cuotas.length)} de {formatoDinero(cuotas[0]!.monto)}</b>
+              <ol>{cuotas.map((q) => <li key={q.n}><span>{fechaLarga(q.fecha)}</span><Dinero v={q.monto} /></li>)}</ol></section>}
           </>}
           {(!credito || b.prima > 0) && <div className="campo" role="group" aria-label="Forma de pago"><span className="rotulo">{credito ? 'Cómo paga la prima' : 'Forma de pago'}</span><div className="medios">{OPCIONES_MEDIO.map(([k, x]) => <button key={k} type="button" aria-pressed={k === b.medio} onClick={() => poner({ medio: k })}>{x}</button>)}</div></div>}
           {!credito && b.medio === 'efectivo' && <div className="campo"><label htmlFor="recibido">Con cuánto paga<i> (opcional)</i></label><CampoMonto id="recibido" valor={b.recibido} cambiar={(recibido) => poner({ recibido })} /></div>}
