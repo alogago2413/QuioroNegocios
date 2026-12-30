@@ -4,7 +4,7 @@ import pdfMake from 'pdfmake/build/pdfmake.js';
 import type { Content, TableCell, TDocumentDefinitions } from 'pdfmake/interfaces';
 import { conUnidad, formatoDinero } from '../../shared/dinero.ts';
 import { fechaLarga, hoy } from '../../shared/fechas.ts';
-import { MARCA, TUCAN } from '../../shared/marca.ts';
+import { MARCA, LOGO } from '../../shared/marca.ts';
 import { MEDIOS, nombreTasa, plazo } from '../../shared/negocio.ts';
 import { fechaTexto } from './contexto.ts';
 import type { ClienteDetalle, Empresa, Recibo, Venta } from './tipos.ts';
@@ -19,7 +19,7 @@ const LINEAS = { hLineWidth: (i: number) => (i === 0 ? 0 : 0.6), vLineWidth: () 
 const cabecera = (izquierda: string[], derecha: string[]): TableCell[] => [...izquierda.map((text) => ({ text })), ...derecha.map((text) => ({ text, alignment: 'right' as const }))].map((c) => ({ ...c, color: '#ffffff', bold: true, fontSize: 8.5 }));
 const subtitulo = (text: string): Content => ({ text, bold: true, fontSize: 11.5, margin: [0, 0, 0, 5] });
 /** El documento es del negocio: la marca del sistema va abajo, sin competir con su logo. */
-const sello = (ancho: number): Content => ({ columns: [{ svg: TUCAN, width: 14 }, { text: MARCA, bold: true, fontSize: 8.5, color: ACENTO, margin: [0, 1.5, 0, 0], width: 'auto' }], columnGap: 5, width: ancho } as Content);
+const sello = (ancho: number): Content => ({ columns: [{ svg: LOGO, width: 20 }, { text: MARCA, bold: true, fontSize: 8.5, color: ACENTO, margin: [0, 5.5, 0, 0], width: 'auto' }], columnGap: 5, width: ancho } as Content);
 const renglones = (l: string[]): string => l.filter(Boolean).join('\n');
 
 function crear(titulo: string, content: Content[], recibo = false): Promise<Blob> {
