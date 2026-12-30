@@ -58,6 +58,8 @@ Nadie se registra solo. El superadministrador crea la empresa y después le agre
 - **Subir productos de Excel.** En **Productos → Subir de Excel** se carga un `.xlsx` o CSV con muchos productos a la vez. Se revisa antes de guardar, crea las categorías que falten y no toca los productos que ya existen.
 - **Costo y ganancia.** Al escribir el costo y el porcentaje de ganancia, el sistema calcula el precio final. También funciona al revés.
 - **Facturar.** Toque el producto en la lista, búsquelo por nombre o lea su código de barras. Puede ser de contado o a crédito, con prima y en uno o varios pagos.
+- **Vendedor.** Cada factura dice quién vendió. El administrador lo escoge de la lista de empleados; un vendedor siempre factura a su nombre. La factura también guarda quién la registró. El administrador puede corregir el vendedor desde la factura.
+- **Empleados.** Están en **Mi empresa → Empleados**. Cada usuario que vende aparece solo, y se puede agregar a alguien que no entra al sistema.
 - **IVA.** El precio final lo incluye y la factura lo muestra aparte. En cada producto se escoge si se calcula y con cuál tarifa. En **Mi empresa** se puede apagar para todo el negocio.
 - **Por cobrar.** Muestra quién debe, cuánto y qué está atrasado. El abono se aplica primero a lo que vence antes y genera un recibo.
 - **Límite de crédito.** Es opcional por cliente. Si tiene uno, no se le puede vender a crédito por encima.
@@ -65,6 +67,7 @@ Nadie se registra solo. El superadministrador crea la empresa y después le agre
 - **Inventario.** Cada entrada y salida queda registrada con su motivo. Los productos por acabarse salen en el resumen.
 - **Caja del día.** Es opcional: se activa en **Mi empresa**. Es el dinero que de verdad entró y salió. Lo vendido a crédito no cuenta hasta que se cobra.
 - **Reportes.** La ganancia es lo vendido sin IVA, menos el costo y los gastos, más otros ingresos. El cuadro de IVA es una guía para su contador, no una declaración.
+- **Ventas por vendedor.** En **Reportes → Por vendedor** se ve cuánto vendió cada persona, de contado y a crédito, ya sin las devoluciones. De ahí se pasa a sus facturas, que también se filtran por vendedor en **Facturas**.
 - **Devoluciones.** En una factura, **Devolver productos** recibe una parte o todo. Primero rebaja lo que el cliente debe y, si sobra, indica cuánto devolverle. Queda con su propio número `DEV-` y se puede anular.
 - **Anular.** Las facturas, compras y recibos no se borran: se anulan con un motivo y conservan su número.
 - **Excel.** En Reportes se descargan los datos en CSV.
@@ -73,7 +76,7 @@ Las facturas, los recibos y los estados de cuenta se comparten como PDF o como i
 
 ## Qué no incluye
 
-Facturación electrónica de Hacienda, devolución parcial de una factura, varias sucursales o bodegas y planilla.
+Facturación electrónica de Hacienda, varias sucursales o bodegas y planilla.
 
 ## Estructura
 
