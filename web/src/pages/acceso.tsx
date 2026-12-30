@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { consultas, pedir } from '../api.ts';
-import { Logo } from '../marco.tsx';
+import { Logo, Tucan } from '../marco.tsx';
 import type { Estado } from '../tipos.ts';
 import { Formulario, type Campo, type Valores } from '../ui/base.tsx';
 import { MOTIVO, salir } from '../ui/inactividad.tsx';
@@ -42,7 +42,7 @@ export function Acceso({ estado }: { estado: Estado }) {
       <section className="acceso-arte" aria-hidden>
         <Logo />
         <p>Todo su negocio, claro y en un solo lugar.</p>
-        <svg viewBox="0 0 600 200" preserveAspectRatio="none"><path className="guia" d="M0 200H600M0 130H600M0 60H600" /><path d="M0 160C60 160 70 110 130 118S220 160 280 120S360 70 420 78" /><path className="prevista" d="M420 78C480 86 520 30 600 24" /></svg>
+        <Tucan />
       </section>
       <section className="acceso-forma">
         <div>

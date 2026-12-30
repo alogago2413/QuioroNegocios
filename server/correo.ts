@@ -1,5 +1,7 @@
 import { createTransport, type Transporter } from 'nodemailer';
-import { config, MARCA } from './config.ts';
+import { MARCA } from '../shared/marca.ts';
+import { config } from './config.ts';
+import { LOGO } from './logo-correo.ts';
 
 /** `de` es el nombre visible y `responder` a quién le llega la respuesta; la dirección que envía es siempre la del sistema. */
 export interface Correo { para: string; asunto: string; texto: string; html: string; de?: string; responder?: string; adjunto?: { nombre: string; contenido: Buffer } }
@@ -23,5 +25,8 @@ export const enviarCorreo: Enviar = async (correo) => {
     auth: usuario ? { user: usuario, pass: clave } : undefined,
     connectionTimeout: 15_000, greetingTimeout: 15_000, socketTimeout: 30_000,
   });
-  await transporte.sendMail({ from: { name: de, address: remitente }, to: para, ...(responder ? { replyTo: responder } : {}), subject: asunto, text: texto, html, ...(adjunto ? { attachments: [{ filename: adjunto.nombre, content: adjunto.contenido, contentType: 'application/pdf' }] } : {}) });
+  await transporte.sendMail({ from: { name: de, address: remitente }, to: para, ...(responder ? { replyTo: responder } : {}), subject: asunto, text: texto, html, attachments: [
+    { filename: 'quioro.png', content: LOGO, contentType: 'image/png', cid: 'marca', contentDisposition: 'inline' },
+    ...(adjunto ? [{ filename: adjunto.nombre, content: adjunto.contenido, contentType: 'application/pdf' }] : []),
+  ] });
 };

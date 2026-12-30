@@ -1,5 +1,7 @@
 // Piezas de los correos. Van con tablas y estilos en cada etiqueta porque los programas de correo no leen hojas de estilo.
 // Cada pieza escapa el texto que recibe; solo `contenido` y lo que se llame `html` llegan ya armados.
+import { MARCA } from '../shared/marca.ts';
+
 export const escapar = (t: string): string => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const lineas = (t: string) => escapar(t).replace(/\r?\n/g, '<br>');
 
@@ -20,7 +22,7 @@ export interface Hoja {
 export const plantilla = ({ titulo, bajada, avance, contenido, pie }: Hoja): string => `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${escapar(titulo)}</title></head>
 <body style="margin:0;padding:0;background:${FONDO}"><div style="display:none;max-height:0;overflow:hidden;opacity:0">${escapar(avance)}</div>
 ${tabla(`<tr><td align="center" style="padding:24px 10px">${tabla(`
-<tr><td bgcolor="${OSCURO}" style="background:${OSCURO};padding:26px 28px 24px;border-radius:14px 14px 0 0;border-bottom:4px solid #18a999"><span style="display:block;color:#ffffff;font-size:23px;line-height:1.25;font-weight:700">${escapar(titulo)}</span><span style="display:block;padding-top:4px;color:#b9d6d6;font-size:14px">${escapar(bajada)}</span></td></tr>
+<tr><td bgcolor="${OSCURO}" style="background:${OSCURO};padding:26px 28px 24px;border-radius:14px 14px 0 0;border-bottom:4px solid #18a999"><img src="cid:marca" width="36" height="36" alt="" style="vertical-align:middle;border:0"><b style="padding-left:10px;color:#ffffff;font-size:16px;vertical-align:middle">${MARCA}</b><span style="display:block;padding-top:18px;color:#ffffff;font-size:23px;line-height:1.25;font-weight:700">${escapar(titulo)}</span><span style="display:block;padding-top:4px;color:#b9d6d6;font-size:14px">${escapar(bajada)}</span></td></tr>
 <tr><td bgcolor="#ffffff" style="background:#ffffff;padding:26px 28px 24px;border-radius:0 0 14px 14px">${contenido}</td></tr>
 <tr><td style="padding:16px 28px 0;color:${SUAVE};font-size:12px;line-height:1.5;text-align:center">${lineas(pie)}</td></tr>`, `max-width:600px;text-align:left;${LETRA};color:${TINTA};font-size:15px;line-height:1.55`, 'align="center"')}</td></tr>`, '', `bgcolor="${FONDO}"`)}</body></html>`;
 

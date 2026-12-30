@@ -4,6 +4,7 @@ import pdfMake from 'pdfmake/build/pdfmake.js';
 import type { Content, TableCell, TDocumentDefinitions } from 'pdfmake/interfaces';
 import { conUnidad, formatoDinero } from '../../shared/dinero.ts';
 import { fechaLarga, hoy } from '../../shared/fechas.ts';
+import { MARCA, TUCAN } from '../../shared/marca.ts';
 import { MEDIOS, nombreTasa, plazo } from '../../shared/negocio.ts';
 import { fechaTexto } from './contexto.ts';
 import type { ClienteDetalle, Empresa, Recibo, Venta } from './tipos.ts';
@@ -17,6 +18,8 @@ const CUADRO = { hLineWidth: () => 0.5, vLineWidth: () => 0, hLineColor: () => L
 const LINEAS = { hLineWidth: (i: number) => (i === 0 ? 0 : 0.6), vLineWidth: () => 0, hLineColor: () => LINEA, paddingTop: () => 3.6, paddingBottom: () => 3.6 };
 const cabecera = (izquierda: string[], derecha: string[]): TableCell[] => [...izquierda.map((text) => ({ text })), ...derecha.map((text) => ({ text, alignment: 'right' as const }))].map((c) => ({ ...c, color: '#ffffff', bold: true, fontSize: 8.5 }));
 const subtitulo = (text: string): Content => ({ text, bold: true, fontSize: 11.5, margin: [0, 0, 0, 5] });
+/** El documento es del negocio: la marca del sistema va abajo, sin competir con su logo. */
+const sello = (ancho: number): Content => ({ columns: [{ svg: TUCAN, width: 14 }, { text: MARCA, bold: true, fontSize: 8.5, color: ACENTO, margin: [0, 1.5, 0, 0], width: 'auto' }], columnGap: 5, width: ancho } as Content);
 const renglones = (l: string[]): string => l.filter(Boolean).join('\n');
 
 function crear(titulo: string, content: Content[], recibo = false): Promise<Blob> {
@@ -25,7 +28,7 @@ function crear(titulo: string, content: Content[], recibo = false): Promise<Blob
   const doc: TDocumentDefinitions = {
     ...(recibo ? { pageSize: { width: 280, height: 'auto' }, pageMargins: [18, 18, 18, 18] } : { pageSize: 'LETTER', pageMargins: [42, 42, 42, 46] }),
     info: { title: titulo }, defaultStyle: { font: 'Hanken', fontSize: recibo ? 9 : 9.5, color: TINTA },
-    footer: recibo ? undefined : (pagina, total) => ({ columns: [{ text: INTERNO, width: '*' }, { text: `Página ${pagina} de ${total}`, alignment: 'right', width: 80 }], margin: [42, 14, 42, 0], fontSize: 8, color: SUAVE }),
+    footer: recibo ? undefined : (pagina, total) => ({ columns: [sello(110), { text: INTERNO, width: '*', margin: [0, 2, 0, 0] }, { text: `Página ${pagina} de ${total}`, alignment: 'right', width: 80, margin: [0, 2, 0, 0] }], margin: [42, 14, 42, 0], fontSize: 8, color: SUAVE }),
     content,
   };
   return pdfMake.createPdf(doc).getBlob();
@@ -83,7 +86,8 @@ export function pdfRecibo(r: Recibo, e: Empresa): Promise<Blob> {
     { text: 'Se aplicó a', bold: true, margin: [0, 2, 0, 2] },
     { table: { widths: ['*', 'auto'], body: r.aplicado.map((a): TableCell[] => [{ text: `Factura ${a.numero}` }, num(a.monto)]) }, layout: LINEAS, margin: [0, 0, 0, 8] },
     { table: { widths: ['*', 'auto'], body: [[{ text: 'Debía' }, num(r.saldo_antes)], [{ text: 'Abono' }, num(r.monto)], [{ text: 'Queda debiendo', bold: true }, num(r.saldo_despues, { bold: true })]] }, layout: LINEAS },
-    { text: INTERNO, fontSize: 7, color: SUAVE, alignment: 'center', margin: [0, 12, 0, 0] },
+    { text: INTERNO, fontSize: 7, color: SUAVE, alignment: 'center', margin: [0, 12, 0, 7] },
+    { columns: [{ text: '', width: '*' }, sello(100), { text: '', width: '*' }] },
   ], true);
 }
 

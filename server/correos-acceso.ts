@@ -1,4 +1,5 @@
-import { config, MARCA } from './config.ts';
+import { MARCA } from '../shared/marca.ts';
+import { config } from './config.ts';
 import { boton as enlace, destacado, parrafo, plantilla } from './correo-html.ts';
 import { correoListo, enviarCorreo, type Correo } from './correo.ts';
 
@@ -7,7 +8,7 @@ const BASE = config.urlPublica || `http://${config.host === '0.0.0.0' ? 'localho
 
 function armar(para: string, asunto: string, parrafos: string[], boton: { texto: string; ruta: string }, pie: string, dato?: { rot: string; valor: string; nota: string }): Correo {
   const url = `${BASE}${boton.ruta}`;
-  const html = plantilla({ titulo: asunto, bajada: MARCA, avance: parrafos[0]!, contenido: [...parrafos.map((p) => parrafo(p)), dato ? destacado(dato) : '', enlace(boton.texto, url), parrafo(`Si el botón no abre, copie esta dirección en su navegador:\n${url}`, true)].join(''), pie });
+  const html = plantilla({ titulo: asunto, bajada: 'Su cuenta', avance: parrafos[0]!, contenido: [...parrafos.map((p) => parrafo(p)), dato ? destacado(dato) : '', enlace(boton.texto, url), parrafo(`Si el botón no abre, copie esta dirección en su navegador:\n${url}`, true)].join(''), pie });
   return { para, asunto, texto: [...parrafos, ...(dato ? [dato.nota, `${dato.rot}: ${dato.valor}`] : []), `${boton.texto}: ${url}`, pie].join('\n\n'), html };
 }
 const cuando = () => new Date().toLocaleString('es-CR', { timeZone: 'America/Costa_Rica', dateStyle: 'long', timeStyle: 'short' });

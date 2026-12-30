@@ -1,6 +1,6 @@
 {
   "name": "Quioro Negocios",
-  "short_name": "Negocios",
+  "short_name": "Quioro Negocios",
   "lang": "es-CR",
   "start_url": "/",
   "display": "standalone",
@@ -11,6 +11,11 @@
       "src": "/icono.svg",
       "sizes": "any",
       "type": "image/svg+xml"
+    },
+    {
+      "src": "/icono-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
     }
   ]
 }
