@@ -47,7 +47,7 @@ export function Marco({ usuario, empresa, children }: { usuario: Usuario; empres
       <nav className="abajo" aria-label="Accesos rápidos">
         {rol === 'superadmin' ? <>{SUPER.map(enlace)}{enlace(['/cuenta', 'Mi cuenta', CircleUserRound])}<button type="button" onClick={() => salir()}><LogOut size={19} aria-hidden /><span>Salir</span></button></> : <>
           {enlace(['/', 'Resumen', House])}{enlace(['/productos', 'Productos', Package])}
-          {factura ? <button type="button" className="mas" onClick={() => navegar('/facturar')} aria-label="Facturar"><Plus size={26} /></button> : enlace(['/ventas', 'Facturas', ReceiptText])}
+          {factura ? <button type="button" className="mas" onClick={() => navegar('/facturar')} ><i><Plus size={24} aria-hidden /></i><span>Facturar</span></button> : enlace(['/ventas', 'Facturas', ReceiptText])}
           {enlace(['/por-cobrar', 'Por cobrar', HandCoins])}
           <button type="button" onClick={() => setMenu(true)} aria-expanded={menu}><Menu size={19} aria-hidden /><span>Más</span></button></>}
       </nav>
