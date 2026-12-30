@@ -10,7 +10,7 @@ beforeAll(async () => {
   ({ admin: b } = await crearEmpresa('Pulpería B', 'b@prueba.test'));
   vendedor = await crearUsuario(a, 'vendedor', 'vende@prueba.test');
   consulta = await crearUsuario(a, 'consulta', 'mira@prueba.test');
-  prod = (await a.hacer('/productos', producto({ codigo: '750', inicial: 100_000 }))).id;
+  prod = (await a.hacer('/productos', producto(a, { barras: '750', inicial: 100_000 }))).id;
   cli = (await a.hacer('/clientes', { nombre: 'Marta' })).id;
   prov = (await a.hacer('/proveedores', { nombre: 'Distribuidora' })).id;
   factura = (await a.hacer('/ventas', venta([linea(prod, 2, 113_000)], { tipo: 'credito', cliente_id: cli, primera: hoy() }))).id;
@@ -46,7 +46,7 @@ describe('superadministrador', () => {
   });
   it('suspender saca a sus usuarios, reactivar los deja volver y borrar exige el nombre', async () => {
     const { id, admin } = await crearEmpresa('Temporal', 'temporal@prueba.test');
-    const p = (await admin.hacer('/productos', producto({ inicial: 5_000 }))).id;
+    const p = (await admin.hacer('/productos', producto(admin, { inicial: 5_000 }))).id;
     await admin.hacer('/ventas', venta([linea(p, 1, 113_000)]));
     expect((await sup.pedir('DELETE', `/admin/empresas/${id}`, { nombre: 'Temporal' })).estado).toBe(409);
     await sup.hacer(`/admin/empresas/${id}/estado`, { estado: 'suspendida' }, 'PUT');
@@ -72,10 +72,10 @@ describe('una empresa no ve ni toca lo de otra', () => {
     expect((await b.pedir('GET', '/exportar/inventario')).datos).not.toContain('Arroz');
   });
   it('los números ajenos no existen para ella', async () => {
-    const mio = (await b.hacer('/productos', producto({ codigo: '750', inicial: 5_000 }))).id; // el mismo código en otra empresa sí se puede
+    const mio = (await b.hacer('/productos', producto(b, { barras: '750', inicial: 5_000 }))).id; // el mismo código en otra empresa sí se puede
     for (const r of [`/productos/${prod}`, `/clientes/${cli}`, `/proveedores/${prov}`, `/ventas/${factura}`, `/compras/${compra}`, `/cobranza/recibos/${recibo}`]) expect((await b.pedir('GET', r)).estado, r).toBe(404);
     const pruebas: [string, string, unknown][] = [
-      ['PUT', `/productos/${prod}`, producto()], ['DELETE', `/productos/${prod}`, undefined], ['POST', `/productos/${prod}/ajuste`, { modo: 'conto', cantidad: 1, motivo: 'conteo', nota: '' }],
+      ['PUT', `/productos/${prod}`, producto(b)], ['PUT', `/categorias/${a.categoria}`, { nombre: 'X' }], ['DELETE', `/categorias/${a.categoria}`, undefined], ['DELETE', `/productos/${prod}`, undefined], ['POST', `/productos/${prod}/ajuste`, { modo: 'conto', cantidad: 1, motivo: 'conteo', nota: '' }],
       ['PUT', `/clientes/${cli}`, { nombre: 'Robo' }], ['DELETE', `/clientes/${cli}`, undefined], ['PUT', `/proveedores/${prov}`, { nombre: 'Robo' }],
       ['POST', `/ventas/${factura}/anular`, { motivo: 'x' }], ['POST', `/cobranza/recibos/${recibo}/anular`, {}], ['POST', '/cobranza', { llave: crypto.randomUUID(), cliente_id: cli, monto: 100, medio: 'efectivo', nota: '' }],
       ['POST', `/compras/${compra}/anular`, { motivo: 'x' }], ['POST', `/compras/${compra}/pagos`, { fecha: hoy(), monto: 100, medio: 'efectivo', nota: '' }], ['POST', `/gastos/${gasto}/pagar`, { fecha: hoy(), medio: 'efectivo' }], ['DELETE', `/gastos/${gasto}`, undefined],
@@ -101,7 +101,7 @@ describe('permisos', () => {
     expect([r.meses, r.pagar]).toEqual([undefined, undefined]);
   });
   it('quien vende no anula, no cambia productos ni límites, y no elige la fecha', async () => {
-    for (const [m, r, c] of [['POST', '/productos', producto()], ['PUT', `/productos/${prod}`, producto()], ['POST', `/ventas/${factura}/anular`, { motivo: 'x' }], ['POST', `/cobranza/recibos/${recibo}/anular`, {}], ['PUT', '/empresa', {}], ['DELETE', `/clientes/${cli}`, undefined]] as const) expect((await vendedor.pedir(m, r, c)).estado, `${m} ${r}`).toBe(403);
+    for (const [m, r, c] of [['POST', '/productos', producto(a)], ['PUT', `/productos/${prod}`, producto(a)], ['POST', '/categorias', { nombre: 'X' }], ['PUT', `/categorias/${a.categoria}`, { nombre: 'X' }], ['POST', `/ventas/${factura}/anular`, { motivo: 'x' }], ['POST', `/cobranza/recibos/${recibo}/anular`, {}], ['PUT', '/empresa', {}], ['DELETE', `/clientes/${cli}`, undefined]] as const) expect((await vendedor.pedir(m, r, c)).estado, `${m} ${r}`).toBe(403);
     const { id } = await vendedor.hacer('/clientes', { nombre: 'Nuevo', limite: 999 });
     expect((await a.ver(`/clientes/${id}`)).limite).toBe(0);
     await a.hacer(`/clientes/${id}`, { nombre: 'Nuevo', limite: 500 }, 'PUT');

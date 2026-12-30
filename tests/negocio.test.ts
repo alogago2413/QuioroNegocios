@@ -5,7 +5,7 @@ import { cerrar, crearEmpresa, linea, producto, venta, type Json, type Persona }
 let a: Persona, n = 0;
 beforeAll(async () => { ({ admin: a } = await crearEmpresa('Negocio', 'dueno@prueba.test')); });
 afterAll(cerrar);
-const nuevo = async (inicial: number, x: object = {}): Promise<number> => (await a.hacer('/productos', producto({ nombre: `Producto ${++n}`, inicial: inicial * 1000, ...x }))).id;
+const nuevo = async (inicial: number, x: object = {}): Promise<number> => (await a.hacer('/productos', producto(a, { nombre: `Producto ${++n}`, inicial: inicial * 1000, ...x }))).id;
 const hay = async (id: number): Promise<number> => (await a.ver(`/productos/${id}`)).existencia / 1000;
 const cliente = async (x: object = {}): Promise<number> => (await a.hacer('/clientes', { nombre: `Cliente ${++n}`, ...x })).id;
 const abonar = (cliente_id: number, monto: number, x: object = {}) => ({ llave: crypto.randomUUID(), cliente_id, monto, medio: 'sinpe', nota: '', ...x });
@@ -60,7 +60,7 @@ describe('ventas de contado', () => {
   it('los servicios no llevan inventario y lo inactivo no se vende', async () => {
     const s = await nuevo(0, { inventario: false });
     await a.hacer('/ventas', venta([linea(s, 5, 100)]));
-    await a.hacer(`/productos/${s}`, producto({ inventario: false, activo: false }), 'PUT');
+    await a.hacer(`/productos/${s}`, producto(a, { inventario: false, activo: false }), 'PUT');
     expect((await a.pedir('POST', '/ventas', venta([linea(s, 1, 100)]))).estado).toBe(409);
     expect((await a.pedir('DELETE', `/productos/${s}`)).estado).toBe(409);
   });
@@ -170,9 +170,41 @@ describe('inventario', () => {
     expect(movimientos.map((m: Json) => m.cantidad)).toEqual([2_500, -3_000, 10_000]);
     expect(movimientos.reduce((t: number, m: Json) => t + m.cantidad, 0)).toBe(9_500);
   });
-  it('no repite códigos', async () => {
-    await nuevo(0, { codigo: 'REP' });
-    expect((await a.pedir('POST', '/productos', producto({ codigo: 'REP' }))).estado).toBe(409);
+  it('el código lo pone el sistema según la categoría', async () => {
+    const { admin: z } = await crearEmpresa('Códigos', 'codigos@prueba.test');
+    const crear = async (x: object) => (await z.hacer('/productos', producto(z, x))).id;
+    const codigo = async (id: number) => (await z.ver(`/productos/${id}`)).codigo;
+    const bebidas = (await z.hacer('/categorias', { nombre: 'Bebidas' })).id, bebes = (await z.hacer('/categorias', { nombre: 'Bebés' })).id;
+    const varios = await Promise.all([1, 2, 3].map(() => crear({ categoria_id: bebidas, codigo: 'MIO-1' })));
+    expect((await Promise.all(varios.map(codigo))).sort()).toEqual(['BEB-0001', 'BEB-0002', 'BEB-0003']);
+    const otro = await crear({ categoria_id: bebes });
+    expect(await codigo(otro)).toBe('BEE-0001');
+    // Al pasar de categoría recibe código nuevo; al editarlo sin moverlo, conserva el suyo.
+    await z.hacer(`/productos/${otro}`, producto(z, { categoria_id: bebidas }), 'PUT');
+    expect(await codigo(otro)).toBe('BEB-0004');
+    await z.hacer(`/productos/${otro}`, producto(z, { categoria_id: bebidas, precio: 5 }), 'PUT');
+    expect(await codigo(otro)).toBe('BEB-0004');
+    expect((await z.pedir('POST', '/productos', producto(z, { categoria_id: a.categoria }))).estado).toBe(422); // de otra empresa
+    expect((await z.pedir('POST', '/productos', producto(z, { categoria_id: undefined }))).estado).toBe(422);
+  });
+  it('las categorías no se repiten ni se borran con productos', async () => {
+    const { admin: z } = await crearEmpresa('Categorías', 'categorias@prueba.test');
+    const limpieza = (await z.hacer('/categorias', { nombre: 'Limpieza', letras: 'lim' })).id;
+    expect((await z.pedir('POST', '/categorias', { nombre: 'LIMPIEZA' })).estado).toBe(409);
+    expect((await z.pedir('POST', '/categorias', { nombre: 'Limones', letras: 'LIM' })).estado).toBe(409);
+    expect((await z.pedir('POST', '/categorias', { nombre: 'Otra', letras: 'Á-1' })).estado).toBe(422);
+    await z.hacer(`/categorias/${limpieza}`, { nombre: 'Aseo', letras: 'ASE' }, 'PUT');
+    const p = (await z.hacer('/productos', producto(z, { categoria_id: limpieza }))).id;
+    expect((await z.pedir('PUT', `/categorias/${limpieza}`, { nombre: 'Aseo', letras: 'LIM' })).estado).toBe(409);
+    await z.hacer(`/categorias/${limpieza}`, { nombre: 'Aseo personal' }, 'PUT');
+    expect((await z.pedir('DELETE', `/categorias/${limpieza}`)).estado).toBe(409);
+    await z.hacer(`/productos/${p}`, undefined, 'DELETE');
+    await z.hacer(`/categorias/${limpieza}`, undefined, 'DELETE');
+    expect((await z.ver('/categorias')).map((c: Json) => [c.nombre, c.letras, c.productos])).toEqual([['General', 'GEN', 0]]);
+  });
+  it('no repite el código de barras', async () => {
+    await nuevo(0, { barras: 'REP' });
+    expect((await a.pedir('POST', '/productos', producto(a, { barras: 'REP' }))).estado).toBe(409);
   });
 });
 
@@ -180,7 +212,7 @@ describe('dinero', () => {
   it('la caja y los reportes cuadran con lo registrado', async () => {
     const { admin: z } = await crearEmpresa('Cuentas', 'cuentas@prueba.test');
     const dia = sumarDias(hoy(), -3);
-    const p = (await z.hacer('/productos', producto({ inicial: 50_000 }))).id; // costo 600, precio 1130 con IVA
+    const p = (await z.hacer('/productos', producto(z, { inicial: 50_000 }))).id; // costo 600, precio 1130 con IVA
     const c = (await z.hacer('/clientes', { nombre: 'Fía' })).id, prov = (await z.hacer('/proveedores', { nombre: 'P' })).id;
     await z.hacer('/ventas', venta([linea(p, 2, 113_000)], { fecha: dia }));
     await z.hacer('/ventas', venta([linea(p, 1, 113_000)], { fecha: dia, tipo: 'credito', cliente_id: c, prima: 13_000, primera: dia }));
@@ -204,15 +236,16 @@ describe('dinero', () => {
   });
   it('la empresa sin IVA no lo separa', async () => {
     const { admin: z } = await crearEmpresa('Sin IVA', 'siniva@prueba.test');
-    await z.hacer('/empresa', { nombre: 'Sin IVA', cedula: '', telefono: '', correo: '', direccion: '', como_pagar: '', pie: '', prefijo: 'T-', cobra_iva: false, vende_sin_existencia: true }, 'PUT');
-    const p = (await z.hacer('/productos', producto())).id;
+    await z.hacer('/empresa', { nombre: 'Sin IVA', cedula: '', telefono: '', correo: '', direccion: '', como_pagar: '', pie: '', prefijo: 'T-', cobra_iva: false, vende_sin_existencia: true, usa_caja: true }, 'PUT');
+    const p = (await z.hacer('/productos', producto(z))).id;
     const v = await z.hacer('/ventas', venta([linea(p, 1, 113_000)]));
     expect(v.numero).toBe('T-000001');
     expect((await z.ver(`/ventas/${v.id}`)).impuesto).toBe(0);
+    expect((await z.ver('/acceso/estado')).empresa).toMatchObject({ cobra_iva: 0, usa_caja: 1 });
     expect((await z.ver(`/productos/${p}`)).existencia).toBe(-1_000); // vende sin existencia si así lo decide
   });
   it('lo que se descarga no ejecuta fórmulas', async () => {
-    await a.hacer('/productos', producto({ nombre: '=HYPERLINK("http://x")', codigo: '+1' }));
+    await a.hacer('/productos', producto(a, { nombre: '=HYPERLINK("http://x")', barras: '+1' }));
     const { datos, r } = await a.pedir('GET', '/exportar/inventario');
     expect(r.headers.get('content-type')).toContain('text/csv');
     expect(datos).toContain(`"'=HYPERLINK`);

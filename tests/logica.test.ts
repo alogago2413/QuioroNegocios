@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { conUnidad, formatoCantidad, formatoDinero, leerNumero } from '../shared/dinero.ts';
-import { atraso, calcularLinea, costoPromedio, crearCuotas, estadoCuotas, fechaPago, leToca, primerPago, repartir } from '../shared/negocio.ts';
+import { atraso, calcularLinea, codigoDe, costoPromedio, crearCuotas, estadoCuotas, fechaPago, gananciaDe, letrasDe, leToca, precioPara, primerPago, repartir } from '../shared/negocio.ts';
 
 describe('líneas', () => {
   it('separa el IVA incluido sin perder céntimos', () => {
@@ -73,4 +73,21 @@ it('nombra las cantidades según se vende', () => {
   expect(conUnidad(1_000, 'caja')).toBe('1 caja');
   expect(conUnidad(3_000, 'caja')).toBe('3 cajas');
   expect(conUnidad(1_500, 'kg')).toBe('1,5 kg');
+});
+
+describe('precio y códigos', () => {
+  it('del costo y la ganancia sale el precio, y al revés', () => {
+    expect(precioPara(100_000, 30, 1300)).toBe(146_900);
+    expect(gananciaDe(100_000, 146_900, 1300)).toBe(30);
+    expect(precioPara(100_000, 30, 0)).toBe(130_000);
+    expect(gananciaDe(100_000, 90_400, 1300)).toBe(-20);
+    expect(gananciaDe(0, 90_400, 1300)).toBeNull();
+  });
+  it('las letras de cada categoría son cortas y distintas', () => {
+    expect(letrasDe('Lácteos', [])).toBe('LAC');
+    expect(letrasDe('Lácteos', ['LAC'])).toBe('LAT');
+    expect(letrasDe('Ñ', [])).toBe('NXX');
+    expect(letrasDe('Ñ', ['NXX'])).toBe('NX2');
+    expect(codigoDe('LAC', 12)).toBe('LAC-0012');
+  });
 });

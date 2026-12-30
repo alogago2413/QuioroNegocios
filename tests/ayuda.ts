@@ -16,6 +16,8 @@ export type Json = any;
 export const clave = 'Una-clave-de-prueba-1';
 export class Persona {
   cookie = '';
+  /** La categoría con que se crean los productos de prueba de su empresa. */
+  categoria = 0;
   async pedir(metodo: string, ruta: string, cuerpo?: unknown, extra: Record<string, string> = {}): Promise<{ estado: number; datos: Json; r: Response }> {
     const r = await app.request(`/api${ruta}`, { method: metodo, headers: { 'content-type': 'application/json', 'x-caudal': '1', cookie: this.cookie, ...extra }, body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo) });
     const nueva = r.headers.get('set-cookie');
@@ -47,12 +49,14 @@ export async function crearEmpresa(nombre: string, correo: string): Promise<{ id
   const sup = await superadmin();
   const { id } = await sup.hacer('/admin/empresas', { nombre, cedula: '', telefono: '' });
   const r = await sup.hacer(`/admin/empresas/${id}/usuarios`, { nombre: 'Admin', apellidos: 'Mora', correo, rol: 'admin' });
-  return { id, admin: await entrarCon(r.clave, r.usuario) };
+  const admin = await entrarCon(r.clave, r.usuario);
+  admin.categoria = (await admin.hacer('/categorias', { nombre: 'General' })).id;
+  return { id, admin };
 }
 export async function crearUsuario(admin: Persona, rol: string, correo: string): Promise<Persona> {
   const r = await admin.hacer('/empresa/usuarios', { nombre: 'Persona', apellidos: 'Mora', correo, rol });
   return entrarCon(r.clave, r.usuario);
 }
-export const producto = (x: object = {}) => ({ codigo: '', nombre: 'Arroz', categoria: '', unidad: 'unidad', precio: 113_000, costo: 60_000, tasa: 1300, inventario: true, minimo: 0, activo: true, nota: '', ...x });
+export const producto = (de: Persona, x: object = {}) => ({ nombre: 'Arroz', categoria_id: de.categoria, barras: '', unidad: 'unidad', precio: 113_000, costo: 60_000, tasa: 1300, inventario: true, minimo: 0, activo: true, nota: '', ...x });
 export const venta = (lineas: object[], x: object = {}) => ({ llave: crypto.randomUUID(), tipo: 'contado', medio: 'efectivo', nota: '', lineas, ...x });
 export const linea = (producto_id: number, cantidad: number, precio: number, descuento = 0) => ({ producto_id, cantidad: cantidad * 1000, precio, descuento });
