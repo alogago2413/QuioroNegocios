@@ -1,0 +1,18 @@
+// Cada documento se pide completo y se muestra en el mismo visor. El generador de PDF se carga solo al usarlo.
+import { pedir } from '../api.ts';
+import { usarNegocio } from '../contexto.ts';
+import type { ClienteDetalle, Recibo, Venta } from '../tipos.ts';
+import { CompartirPdf } from './compartir-pdf.tsx';
+
+export function VerFactura({ id, numero, cerrar }: { id: number; numero: string; cerrar: () => void }) {
+  const { empresa } = usarNegocio();
+  return <CompartirPdf titulo={`Factura ${numero}`} cerrar={cerrar} preparar={async () => { const [m, v] = await Promise.all([import('../pdf.ts'), pedir<Venta>(`/ventas/${id}`)]); return m.pdfFactura(v, empresa); }} />;
+}
+export function VerRecibo({ id, cerrar }: { id: number; cerrar: () => void }) {
+  const { empresa } = usarNegocio();
+  return <CompartirPdf titulo={`Recibo de ${empresa.nombre}`} ventana="Recibo de abono" cerrar={cerrar} preparar={async () => { const [m, r] = await Promise.all([import('../pdf.ts'), pedir<Recibo>(`/cobranza/recibos/${id}`)]); return m.pdfRecibo(r, empresa); }} />;
+}
+export function VerEstado({ cliente, cerrar }: { cliente: ClienteDetalle; cerrar: () => void }) {
+  const { empresa } = usarNegocio();
+  return <CompartirPdf titulo={`Estado de cuenta de ${cliente.nombre}`} ventana="Estado de cuenta" cerrar={cerrar} preparar={async () => (await import('../pdf.ts')).pdfEstado(cliente, empresa)} />;
+}
