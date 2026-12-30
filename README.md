@@ -1,8 +1,8 @@
-# Caudal Negocios
+# Quioro Negocios
 
 Control de negocio para empresas pequeñas: facturas, ventas a crédito, inventario, compras, gastos, caja y reportes. Una sola instalación atiende a varias empresas y cada una ve solo lo suyo.
 
-Es de la misma familia que **Caudal Finanzas**, que lleva las finanzas personales.
+Es de la misma familia que **Quioro Finanzas**, que lleva las finanzas personales.
 
 > La factura es un **comprobante interno**. No es un comprobante electrónico del Ministerio de Hacienda ni lo sustituye, y el PDF lo dice.
 
@@ -10,7 +10,7 @@ Es de la misma familia que **Caudal Finanzas**, que lleva las finanzas personale
 
 Requiere Node.js 24 o superior.
 
-1. Abra `Iniciar Caudal Negocios.cmd` (o ejecute `npm ci`, `npm run build` y `npm start`).
+1. Abra `Iniciar Quioro Negocios.cmd` (o ejecute `npm ci`, `npm run build` y `npm start`).
 2. La primera vez, la ventana muestra un enlace que termina en `/iniciar#…`. Ábralo y cree la cuenta del superadministrador.
 3. Después entre siempre en <http://127.0.0.1:8880>.
 

@@ -1,10 +1,10 @@
-# Publicar Caudal Negocios
+# Publicar Quioro Negocios
 
 Es un solo proceso de Node.js con una base SQLite. Sirve en un servidor con **Node.js 24 o superior** y **HTTPS**, o en Vercel con la base en Turso.
 
-> Ninguna de estas opciones se ha probado todavía con Caudal Negocios.
+> Ninguna de estas opciones se ha probado todavía con Quioro Negocios.
 
-Use una base propia: no comparta la de Caudal Finanzas.
+Use una base propia: no comparta la de Quioro Finanzas.
 
 ## Variables de entorno
 
