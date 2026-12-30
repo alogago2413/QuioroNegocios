@@ -1,18 +1,20 @@
 import { useState } from 'react';
 import { Download } from 'lucide-react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { conUnidad } from '../../../shared/dinero.ts';
 import { nombreTasa } from '../../../shared/negocio.ts';
 import { usar } from '../api.ts';
 import { contar, usarNegocio } from '../contexto.ts';
-import { Carga, Dinero, Encabezado } from '../ui/base.tsx';
+import type { VentasDe } from '../tipos.ts';
+import { Carga, Dinero, Encabezado, Pestanas } from '../ui/base.tsx';
 import { cuantosDias } from '../../../shared/fechas.ts';
 import { Columnas } from '../ui/graficos.tsx';
-import { Barras, esteMes, Fechas } from '../ui/negocio.tsx';
+import { PorVendedor } from '../ui/por-vendedor.tsx';
+import { Barras, esteMes, Fechas, type Rango } from '../ui/negocio.tsx';
 
 interface Grupo { nombre: string; total: number; cuantas?: number }
 interface Iva { tasa: number; base: number; impuesto: number }
-interface Reporte { ventas: { cuantas: number; total: number; neto: number; impuesto: number; costo: number; descuento: number; credito: number; devuelto: number }; gastos: number; ingresos: number; utilidad: number; productos: { id: number; nombre: string; unidad: string; cantidad: number; total: number; ganancia: number }[]; categorias: Grupo[]; vendedores: Grupo[]; gastos_categoria: Grupo[]; iva_ventas: Iva[]; iva_compras: Iva[]; inventario: { productos: number; costo: number; venta: number };
+interface Reporte { ventas: { cuantas: number; total: number; neto: number; impuesto: number; costo: number; descuento: number; credito: number; devuelto: number }; gastos: number; ingresos: number; utilidad: number; productos: { id: number; nombre: string; unidad: string; cantidad: number; total: number; ganancia: number }[]; categorias: Grupo[]; vendedores: VentasDe[]; gastos_categoria: Grupo[]; iva_ventas: Iva[]; iva_compras: Iva[]; inventario: { productos: number; costo: number; venta: number };
   evolucion: { mes: string; ventas: number; utilidad: number }[]; anterior: { total: number; utilidad: number }; semana: { dia: number; total: number; cuantas: number }[];
   pronto: { id: number; nombre: string; unidad: string; existencia: number; vendido: number; dias: number; comprar: number }[]; quietos: { id: number; nombre: string; unidad: string; existencia: number; valor: number }[] }
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
@@ -31,16 +33,25 @@ function resumir(d: Reporte, dias: number) {
   ].filter(Boolean);
 }
 export default function Reportes() {
-  const { empresa } = usarNegocio();
+  const [q, setQ] = useSearchParams();
   const [r, setR] = useState(esteMes);
+  const ver = q.get('ver') === 'vendedores' ? 'vendedores' : 'general';
+  return (
+    <>
+      <Encabezado titulo="Reportes"><Pestanas etiqueta="Reporte" valor={ver} cambiar={(v) => setQ(v === 'general' ? {} : { ver: v }, { replace: true })} opciones={[['general', 'General'], ['vendedores', 'Por vendedor']]} /></Encabezado>
+      <Fechas valor={r} cambiar={setR} />
+      {ver === 'vendedores' ? <PorVendedor r={r} /> : <General r={r} verVendedores={() => setQ({ ver: 'vendedores' }, { replace: true })} />}
+    </>
+  );
+}
+function General({ r, verVendedores }: { r: Rango; verVendedores: () => void }) {
+  const { empresa } = usarNegocio();
   const [todos, setTodos] = useState(false);
   const { data: d, error } = usar<Reporte>(`/reportes?${new URLSearchParams({ ...r })}`);
   const iva = (l: Iva[]) => l.reduce((t, x) => t + x.impuesto, 0);
   const hallazgos = d ? resumir(d, cuantosDias(r.desde, r.hasta)) : [];
   return (
     <>
-      <Encabezado titulo="Reportes" />
-      <Fechas valor={r} cambiar={setR} />
       {!d ? <Carga error={error} /> : <>
         <div className="kpis">
           <div data-tono="heroe"><span className="rot">{d.utilidad < 0 ? 'Pérdida' : 'Ganancia'}</span><span className="valor"><Dinero v={d.utilidad} /></span><small>{d.ventas.neto > 0 && `${Math.round(d.utilidad / d.ventas.neto * 100)} % de lo vendido sin IVA`}</small></div>
@@ -59,7 +70,7 @@ export default function Reportes() {
           <div className="pila">
             <section className="panel"><h2>Cómo se llega a la ganancia</h2><dl className="cuenta"><div><dt>Ventas{empresa.cobra_iva ? ' sin IVA' : ''}</dt><dd><Dinero v={d.ventas.neto} /></dd></div><div><dt>Costo de lo vendido</dt><dd><Dinero v={-d.ventas.costo} /></dd></div><div><dt>Gastos</dt><dd><Dinero v={-d.gastos} /></dd></div>{d.ingresos > 0 && <div><dt>Otros ingresos</dt><dd><Dinero v={d.ingresos} /></dd></div>}<div><dt><b>{d.utilidad < 0 ? 'Pérdida' : 'Ganancia'}</b></dt><dd><Dinero v={d.utilidad} tono="auto" /></dd></div></dl><small>Cuenta lo vendido, aunque una parte sea a crédito y no la hayan pagado.</small></section>
             {empresa.cobra_iva === 1 && <section className="panel"><h2>IVA</h2><dl className="cuenta">{d.iva_ventas.filter((x) => x.tasa).map((x) => <div key={`v${x.tasa}`}><dt>Cobrado al {nombreTasa(x.tasa)}</dt><dd><Dinero v={x.impuesto} /></dd></div>)}{d.iva_compras.filter((x) => x.tasa).map((x) => <div key={`c${x.tasa}`}><dt>Pagado en compras al {nombreTasa(x.tasa)}</dt><dd><Dinero v={-x.impuesto} /></dd></div>)}<div><dt><b>Diferencia</b></dt><dd><Dinero v={iva(d.iva_ventas) - iva(d.iva_compras)} /></dd></div></dl><small>Es una guía para su contador. No incluye el IVA de los gastos.</small></section>}
-            {d.vendedores.length > 1 && <section className="panel"><h2>Quién vendió</h2><Barras datos={d.vendedores.map((v) => ({ ...v, detalle: contar(v.cuantas ?? 0, 'factura') }))} vacio="" /></section>}
+            {d.vendedores.length > 0 && <section className="panel"><div className="panel-alto"><h2>Ventas por vendedor</h2><button type="button" className="boton chico" onClick={verVendedores}>Ver el detalle</button></div><Barras datos={d.vendedores.map((v) => ({ ...v, detalle: contar(v.cuantas, 'factura') }))} vacio="" /></section>}
             {d.pronto.length > 0 && <section className="panel"><h2>Qué conviene comprar</h2><p className="suave">Al ritmo de los últimos 30 días, esto se acaba pronto.</p><ul className="lista">{d.pronto.map((p) => <li key={p.id}><Link className="crece" to={`/productos/${p.id}`}><b>{p.nombre}</b><small>{p.existencia <= 0 ? 'Agotado' : `Quedan ${conUnidad(p.existencia, p.unidad)}, ${p.dias === 0 ? 'menos de un día' : `para ${contar(p.dias, 'día')}`}`}</small></Link><span className="derecha"><b>{conUnidad(p.comprar, p.unidad)}</b><small>para un mes</small></span></li>)}</ul></section>}
             {d.quietos.length > 0 && <section className="panel"><h2>Lo que no se está vendiendo</h2><p className="suave">Tiene existencia y lleva 60 días sin ventas.</p><ul className="lista">{d.quietos.map((p) => <li key={p.id}><Link className="crece" to={`/productos/${p.id}`}><b>{p.nombre}</b><small>{conUnidad(p.existencia, p.unidad)}</small></Link><span className="derecha"><Dinero v={p.valor} /><small>invertido</small></span></li>)}</ul></section>}
             <section className="panel"><h2>Inventario de hoy</h2><dl className="cuenta"><div><dt>Lo que le costó</dt><dd><Dinero v={d.inventario.costo} /></dd></div><div><dt>Vendido serían</dt><dd><Dinero v={d.inventario.venta} /></dd></div></dl></section>

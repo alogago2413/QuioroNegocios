@@ -50,6 +50,8 @@ const nuevo = await rosa('/empresa/usuarios', { nombre: 'Kevin', apellidos: 'Mor
 const kevin = await entrar(nuevo.clave, nuevo.usuario);
 await rosa('/empresa/usuarios', { nombre: 'Carla', apellidos: 'Solís', correo: 'conta@negocios.test', rol: 'consulta' });
 
+const { id: lucia } = await rosa('/empleados', { nombre: 'Lucía Brenes', telefono: '8888-0020' });
+
 let semilla = 11;
 const azar = (n: number) => { semilla = (semilla * 1103515245 + 12345) % 2147483648; return Math.floor(semilla / 4096) % n; };
 const col = (n: number) => n * 100;
@@ -89,7 +91,7 @@ for (let atras = 150; atras >= 0; atras -= 1) {
     const elegidos = [...new Set([azar(16), azar(16), azar(16)])];
     const quien = atras === 0 || azar(3) === 0 ? kevin : rosa;
     if (quien === kevin && atras > 0) continue; // quien vende solo factura con la fecha de hoy
-    await quien('/ventas', { llave: llave(), fecha: dia(atras), tipo: 'contado', medio: MEDIOS[azar(5)], nota: '', lineas: elegidos.map((i) => ({ producto_id: productos[i]!.id, cantidad: (1 + azar(3)) * 1000, precio: productos[i]!.precio, descuento: 0 })) });
+    await quien('/ventas', { llave: llave(), fecha: dia(atras), tipo: 'contado', medio: MEDIOS[azar(5)], nota: '', lineas: elegidos.map((i) => ({ producto_id: productos[i]!.id, cantidad: (1 + azar(3)) * 1000, precio: productos[i]!.precio, descuento: 0 })), empleado_id: quien === rosa && azar(5) < 2 ? lucia : null });
   }
 }
 const fiado = (cliente_id: number, atras: number, lista: [number, number][], x: object) => rosa('/ventas', { llave: llave(), fecha: dia(atras), cliente_id, tipo: 'credito', medio: 'efectivo', nota: '', lineas: lista.map(([i, n]) => ({ producto_id: productos[i]!.id, cantidad: n * 1000, precio: productos[i]!.precio, descuento: 0 })), ...x });

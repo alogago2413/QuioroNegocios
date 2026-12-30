@@ -1,11 +1,12 @@
 import { useRef, type ReactNode } from 'react';
-import { ImageUp, ScrollText, Store, Users, type LucideIcon } from 'lucide-react';
+import { IdCard, ImageUp, ScrollText, Store, Users, type LucideIcon } from 'lucide-react';
 import { NavLink, useParams } from 'react-router';
 import { usar, usarAccion } from '../api.ts';
 import { usarNegocio } from '../contexto.ts';
 import type { Persona } from '../tipos.ts';
 import { avisar } from '../ui/avisos.ts';
 import { Carga, Encabezado, Formulario, Vacio } from '../ui/base.tsx';
+import { Empleados } from '../ui/empleados.tsx';
 import { ListaBitacora, Usuarios, type AccionBitacora } from '../ui/usuarios.tsx';
 
 /** Se achica aquí mismo: un logo de cámara pesa megas y en la factura mide dos centímetros. */
@@ -45,7 +46,7 @@ function Bitacora() { const { data, error } = usar<AccionBitacora[]>('/empresa/b
 export default function MiEmpresa() {
   const { empresa } = usarNegocio();
   const { seccion = '' } = useParams();
-  const secciones: [string, string, LucideIcon, ReactNode][] = [['', 'Datos', Store, <Datos />], ['usuarios', 'Usuarios', Users, <Gente />], ['bitacora', 'Bitácora', ScrollText, <Bitacora />]];
+  const secciones: [string, string, LucideIcon, ReactNode][] = [['', 'Datos', Store, <Datos />], ['usuarios', 'Usuarios', Users, <Gente />], ['empleados', 'Empleados', IdCard, <Empleados />], ['bitacora', 'Bitácora', ScrollText, <Bitacora />]];
   const actual = secciones.find(([k]) => k === seccion) ?? secciones[0]!;
   return <><Encabezado titulo="Mi empresa" bajada={empresa.nombre} /><div className="perfil"><nav aria-label="Secciones">{secciones.map(([k, t, I]) => <NavLink key={k} end to={k ? `/empresa/${k}` : '/empresa'}><I size={17} aria-hidden />{t}</NavLink>)}</nav><div className="pila" key={actual[0]} style={seccion ? { maxWidth: 'none' } : undefined}>{actual[3]}</div></div></>;
 }

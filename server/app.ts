@@ -14,6 +14,7 @@ import { admin } from './routes/admin.ts';
 import { analisis } from './routes/analisis.ts';
 import { compras, gastos } from './routes/compras.ts';
 import { cotizaciones } from './routes/cotizaciones.ts';
+import { empleados } from './routes/empleados.ts';
 import { empresa } from './routes/empresa.ts';
 import { clientes, proveedores } from './routes/personas.ts';
 import { categorias, productos } from './routes/productos.ts';
@@ -57,6 +58,7 @@ export function crearApp() {
   interna.route('/categorias', categorias);
   interna.route('/clientes', clientes);
   interna.route('/proveedores', proveedores);
+  interna.route('/empleados', empleados);
   interna.route('/ventas', ventas);
   interna.route('/cotizaciones', cotizaciones);
   interna.route('/cobranza', cobranza);

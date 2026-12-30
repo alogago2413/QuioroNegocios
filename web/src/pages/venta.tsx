@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FileText, HandCoins, Undo2 } from 'lucide-react';
+import { FileText, HandCoins, Pencil, Undo2 } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { conUnidad, formatoDinero } from '../../../shared/dinero.ts';
 import { fechaLarga } from '../../../shared/fechas.ts';
@@ -8,6 +8,7 @@ import { usar } from '../api.ts';
 import { cuando, fechaTexto, usarNegocio } from '../contexto.ts';
 import type { Venta } from '../tipos.ts';
 import { Carga, Dinero, Encabezado } from '../ui/base.tsx';
+import { CambiarVendedor } from '../ui/empleados.tsx';
 import { Devolver } from '../ui/devolver.tsx';
 import { VerFactura, VerRecibo } from '../ui/documentos.tsx';
 import { Abonar, Anular, EstadoVenta, Volver } from '../ui/negocio.tsx';
@@ -17,7 +18,7 @@ export default function VentaPagina() {
   const { id } = useParams();
   const { admin, vende, veCostos } = usarNegocio();
   const { data: v, error } = usar<Venta>(`/ventas/${id}`);
-  const [que, setQue] = useState<'pdf' | 'abono' | 'anular' | 'devolver' | null>(null);
+  const [que, setQue] = useState<'pdf' | 'abono' | 'anular' | 'devolver' | 'vendedor' | null>(null);
   const [recibo, setRecibo] = useState(0);
   const navegar = useNavigate();
   const cerrar = () => setQue(null);
@@ -53,13 +54,14 @@ export default function VentaPagina() {
             {v.tipo === 'credito' && !dev && !v.anulada && <>{v.prima > 0 && <div><dt>Prima</dt><dd><Dinero v={v.prima} /></dd></div>}{abonado > 0 && <div><dt>Abonado</dt><dd><Dinero v={abonado} /></dd></div>}<div><dt><b>Debe</b></dt><dd><b><Dinero v={v.saldo} /></b></dd></div></>}
             {veCostos && !dev && !v.anulada && <div><dt>Ganancia</dt><dd><Dinero v={ganancia} tono="auto" /></dd></div>}
           </dl></section>
-          <section className="panel"><h2>Cliente</h2><dl className="datos"><div><dt>Nombre</dt><dd>{v.cliente_id ? <Link to={`/clientes/${v.cliente_id}`}>{v.cliente}</Link> : v.cliente}</dd></div>{v.contacto?.telefono && <div><dt>Teléfono</dt><dd>{v.contacto.telefono}</dd></div>}{v.devuelve && <div><dt>De la factura</dt><dd><Link to={`/ventas/${v.devuelve.id}`}>{v.devuelve.numero}</Link></dd></div>}<div><dt>Condición</dt><dd>{v.tipo === 'credito' ? `Crédito${v.forma && v.forma !== 'unico' && v.cuotas.length ? ` a ${plazo(v.forma, v.cuotas.length)}` : ''}` : 'Contado'}</dd></div><div><dt>Atendió</dt><dd>{v.usuario}</dd></div>{v.nota && <div><dt>Nota</dt><dd>{v.nota}</dd></div>}</dl></section>
+          <section className="panel"><h2>Cliente</h2><dl className="datos"><div><dt>Nombre</dt><dd>{v.cliente_id ? <Link to={`/clientes/${v.cliente_id}`}>{v.cliente}</Link> : v.cliente}</dd></div>{v.contacto?.telefono && <div><dt>Teléfono</dt><dd>{v.contacto.telefono}</dd></div>}{v.devuelve && <div><dt>De la factura</dt><dd><Link to={`/ventas/${v.devuelve.id}`}>{v.devuelve.numero}</Link></dd></div>}<div><dt>Condición</dt><dd>{v.tipo === 'credito' ? `Crédito${v.forma && v.forma !== 'unico' && v.cuotas.length ? ` a ${plazo(v.forma, v.cuotas.length)}` : ''}` : 'Contado'}</dd></div><div><dt>Vendedor</dt><dd>{v.vendedor}{admin && !v.anulada && !dev && <button type="button" className="boton chico" onClick={() => setQue('vendedor')}><Pencil size={14} aria-hidden />Cambiar</button>}</dd></div>{v.usuario !== v.vendedor && <div><dt>La registró</dt><dd>{v.usuario}</dd></div>}{v.nota && <div><dt>Nota</dt><dd>{v.nota}</dd></div>}</dl></section>
           {admin && !v.anulada && <button type="button" className="boton texto-peligro" onClick={() => setQue('anular')}>Anular la {dev ? 'devolución' : 'factura'}</button>}
         </div>
       </div>
       {que === 'pdf' && <VerFactura id={v.id} numero={v.numero} cerrar={cerrar} />}
       {que === 'abono' && v.cliente_id && <Abonar cliente_id={v.cliente_id} cliente={v.cliente} saldo={v.saldo} toca={leToca([{ vencido: v.cuotas.filter((q) => q.estado === 'vencida').reduce((s, q) => s + q.monto - q.pagado, 0), faltan: v.cuotas.filter((q) => q.estado !== 'pagada').map((q) => ({ fecha: q.fecha, monto: q.monto - q.pagado })) }])} venta={v} cerrar={cerrar} listo={setRecibo} />}
       {que === 'anular' && <Anular que={`la ${dev ? 'devolución' : 'factura'} ${v.numero}`} ruta={`/ventas/${v.id}/anular`} cerrar={cerrar}>{dev ? 'La factura queda como si no se hubiera devuelto nada: los productos salen otra vez del inventario y la deuda regresa.' : 'Los productos vuelven al inventario y el dinero deja de contar en la caja.'} No se puede deshacer.</Anular>}
+      {que === 'vendedor' && <CambiarVendedor id={v.id} empleado={v.empleado_id} cerrar={cerrar} />}
       {que === 'devolver' && <Devolver v={v} cerrar={cerrar} listo={(n) => navegar(`/ventas/${n}`)} />}
       {recibo > 0 && <VerRecibo id={recibo} cerrar={() => setRecibo(0)} />}
     </>

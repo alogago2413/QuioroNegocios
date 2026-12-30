@@ -6,18 +6,19 @@ import { fechaLarga, hoy, sumarDias } from '../../../shared/fechas.ts';
 import { crearCuotas, FORMAS, plazo, primerPago, type Forma, type Medio } from '../../../shared/negocio.ts';
 import { usar, usarAccion } from '../api.ts';
 import { contar, usarNegocio } from '../contexto.ts';
-import type { Cliente, Cotizacion, Producto } from '../tipos.ts';
+import type { Cliente, Cotizacion, Empleado, Producto } from '../tipos.ts';
 import { CampoMonto, CampoSugerido, Carga, Dinero, Encabezado, Formulario, Pestanas, Ventana } from '../ui/base.tsx';
 import { CampoFecha } from '../ui/fecha.tsx';
 import { VerFactura } from '../ui/documentos.tsx';
 import { Catalogo } from '../ui/catalogo.tsx';
 import { EditorCliente, OPCIONES_MEDIO } from '../ui/negocio.tsx';
+import { EditorEmpleado } from '../ui/empleados.tsx';
 import { VentanaProducto } from '../ui/producto.tsx';
 import { agregarRenglon, Renglones, sumarRenglones, type Renglon } from '../ui/renglones.tsx';
 
 const BILLETES = [1_000, 2_000, 5_000, 10_000, 20_000, 50_000].map((x) => x * 100);
-interface Borrador { llave: string; lineas: Renglon[]; tipo: 'contado' | 'credito'; medio: Medio; cliente: string; prima: number; forma: Forma; cuotas: number; /** Vacía: un periodo después de la venta. */ primera: string; fecha: string; nota: string; recibido: number; /** La que se está facturando o cambiando. */ cotizacion: { id: number; numero: string; vence: string } | null }
-const vacio = (): Borrador => ({ llave: crypto.randomUUID(), lineas: [], tipo: 'contado', medio: 'efectivo', cliente: '', prima: 0, forma: 'mensual', cuotas: 1, primera: '', fecha: hoy(), nota: '', recibido: 0, cotizacion: null });
+interface Borrador { llave: string; lineas: Renglon[]; tipo: 'contado' | 'credito'; medio: Medio; /** Quién vende. Vacío: falta escogerlo. */ vendedor: number; cliente: string; prima: number; forma: Forma; cuotas: number; /** Vacía: un periodo después de la venta. */ primera: string; fecha: string; nota: string; recibido: number; /** La que se está facturando o cambiando. */ cotizacion: { id: number; numero: string; vence: string } | null }
+const vacio = (): Borrador => ({ llave: crypto.randomUUID(), lineas: [], tipo: 'contado', medio: 'efectivo', vendedor: 0, cliente: '', prima: 0, forma: 'mensual', cuotas: 1, primera: '', fecha: hoy(), nota: '', recibido: 0, cotizacion: null });
 const leer = (clave: string): Borrador => { try { const x = JSON.parse(sessionStorage.getItem(clave) ?? 'null') as Borrador | null; return x?.lineas.length ? { ...vacio(), ...x } : vacio(); } catch { return vacio(); } };
 
 export default function Facturar() {
@@ -25,10 +26,11 @@ export default function Facturar() {
   const clave = `negocios-factura-${usuario.id}`;
   const productos = usar<Producto[]>('/productos');
   const clientes = usar<Cliente[]>('/clientes');
+  const empleados = usar<Empleado[]>('/empleados');
   const accion = usarAccion();
   // Lo que va escrito sobrevive si se cierra la sesión o se cambia de página. Solo en esta pestaña.
   const [b, setB] = useState(() => leer(clave));
-  const [hecha, setHecha] = useState<{ id: number; numero: string; total: number; vuelto: number; saldo: number } | null>(null);
+  const [hecha, setHecha] = useState<{ id: number; numero: string; vendedor: string; total: number; vuelto: number; saldo: number } | null>(null);
   const [q, setQ] = useSearchParams();
   const navegar = useNavigate();
   const pedida = Number(q.get('cotizacion')) || 0;
@@ -36,16 +38,18 @@ export default function Facturar() {
   const [cotizando, setCotizando] = useState(false);
   const [pdf, setPdf] = useState(false);
   const [nuevoCliente, setNuevoCliente] = useState(false);
+  const [nuevoEmpleado, setNuevoEmpleado] = useState(false);
   const [nuevoProducto, setNuevoProducto] = useState<string | null>(null);
-  const [esperado, setEsperado] = useState<{ que: 'cliente' | 'producto'; id: number } | null>(null);
+  const [esperado, setEsperado] = useState<{ que: 'cliente' | 'producto' | 'vendedor'; id: number } | null>(null);
   useEffect(() => { if (b.lineas.length) sessionStorage.setItem(clave, JSON.stringify(b)); else sessionStorage.removeItem(clave); }, [b, clave]);
   const mapa = useMemo(() => new Map(productos.data?.map((p) => [p.id, p])), [productos.data]);
   const poner = (x: Partial<Borrador>) => setB((a) => ({ ...a, ...x }));
   // Lo recién creado se escoge solo, apenas llega en la lista.
   useEffect(() => {
     if (esperado?.que === 'cliente') { const c = clientes.data?.find((x) => x.id === esperado.id); if (c) { poner({ cliente: etiqueta(c, clientes.data!) }); setEsperado(null); } }
+    if (esperado?.que === 'vendedor' && empleados.data?.some((x) => x.id === esperado.id)) { poner({ vendedor: esperado.id }); setEsperado(null); }
     if (esperado?.que === 'producto') { const p = mapa.get(esperado.id); if (p) { setB((a) => ({ ...a, lineas: agregarRenglon(a.lineas, p, 'venta') })); setEsperado(null); } }
-  }, [esperado, clientes.data, mapa]);
+  }, [esperado, clientes.data, empleados.data, mapa]);
   // Al llegar desde una cotización se traen su cliente, sus productos y sus precios.
   useEffect(() => {
     const x = cotizacion.data;
@@ -55,12 +59,12 @@ export default function Facturar() {
     setB({ ...vacio(), cliente: c ? etiqueta(c, clientes.data) : x.cliente, nota: x.nota, cotizacion: { id: x.id, numero: x.numero, vence: x.vence }, lineas: x.lineas.map((l) => ({ producto_id: l.producto_id, cantidad: l.cantidad, precio: l.precio, descuento: l.descuento, tasa: l.tasa })) });
     setQ({}, { replace: true });
   }, [pedida, cotizacion.data, clientes.data, setQ]);
-  if (!productos.data || !clientes.data || pedida > 0) return <Carga error={productos.error ?? clientes.error ?? cotizacion.error} />;
+  if (!productos.data || !clientes.data || !empleados.data || pedida > 0) return <Carga error={productos.error ?? clientes.error ?? empleados.error ?? cotizacion.error} />;
 
   if (hecha) return (
     <>
       <Encabezado titulo="Factura lista" />
-      <section className="panel hecho"><CircleCheck size={54} aria-hidden /><h2 className="grande">Factura {hecha.numero}</h2><span className="cifra"><Dinero v={hecha.total} /></span>
+      <section className="panel hecho"><CircleCheck size={54} aria-hidden /><h2 className="grande">Factura {hecha.numero}</h2><span className="cifra"><Dinero v={hecha.total} /></span><p className="suave">Vendedor: <b>{hecha.vendedor}</b></p>
         {hecha.vuelto > 0 && <p className="nota-info">Vuelto: <b><Dinero v={hecha.vuelto} /></b></p>}{hecha.saldo > 0 && <p className="nota-info">Queda debiendo <b><Dinero v={hecha.saldo} /></b></p>}
         <div className="acciones"><button type="button" className="boton primario" autoFocus onClick={() => setHecha(null)}><Plus size={17} aria-hidden />Otra factura</button><button type="button" className="boton" onClick={() => setPdf(true)}><FileText size={16} aria-hidden />Ver o compartir</button><Link className="boton" to={`/ventas/${hecha.id}`}>Abrir la factura</Link></div>
       </section>
@@ -71,6 +75,9 @@ export default function Facturar() {
   const activos = clientes.data.filter((c) => c.activo);
   const cliente = activos.find((c) => etiqueta(c, clientes.data) === b.cliente.trim());
   const desconocido = b.cliente.trim() !== '' && !cliente;
+  // El vendedor factura siempre a su nombre. El administrador dice quién vendió, salvo que solo haya una persona.
+  const venden = empleados.data.filter((x) => x.activo);
+  const vendedor = admin ? venden.find((x) => x.id === b.vendedor) ?? (venden.length === 1 ? venden[0] : undefined) : empleados.data.find((x) => x.user_id === usuario.id);
   const lineas = b.lineas.filter((l) => mapa.has(l.producto_id));
   const t = sumarRenglones(lineas, Boolean(empresa.cobra_iva));
   const credito = b.tipo === 'credito';
@@ -78,9 +85,9 @@ export default function Facturar() {
   const primera = b.primera || primerPago(b.forma, b.fecha || hoy());
   const cuotas = credito && saldo ? crearCuotas(saldo, b.forma, b.cuotas || 1, primera) : [];
   const vuelto = !credito && b.medio === 'efectivo' && b.recibido > t.total ? b.recibido - t.total : 0;
-  const falta = !lineas.length ? 'Agregue al menos un producto.' : t.malo ? 'Revise las cantidades, los precios y los descuentos.' : desconocido ? `${b.cliente.trim()} no está en sus clientes. Créelo con el botón de al lado o deje el nombre en blanco.` : credito && !cliente ? 'Para vender a crédito escoja el cliente.' : credito && b.prima >= t.total ? 'La prima cubre todo: márquela de contado.' : credito && b.forma !== 'unico' && !b.cuotas ? 'Indique en cuántos pagos.' : credito && primera < b.fecha ? 'El primer pago no puede ser antes de la venta.' : '';
-  const cobrar = () => accion.mutate({ ruta: '/ventas', cuerpo: { llave: b.llave, cliente_id: cliente?.id ?? null, fecha: b.fecha, tipo: b.tipo, medio: b.medio, nota: b.nota, lineas, prima: credito ? b.prima : 0, forma: b.forma, cuotas: b.forma === 'unico' ? 1 : b.cuotas || 1, primera: credito ? primera : undefined, cotizacion_id: b.cotizacion?.id ?? null } },
-    { onSuccess: (r) => { setHecha({ id: Number(r.id), numero: String(r.numero), total: t.total, vuelto, saldo }); setB(vacio()); } });
+  const falta = !lineas.length ? 'Agregue al menos un producto.' : t.malo ? 'Revise las cantidades, los precios y los descuentos.' : admin && !vendedor ? 'Escoja quién vendió.' : desconocido ? `${b.cliente.trim()} no está en sus clientes. Créelo con el botón de al lado o deje el nombre en blanco.` : credito && !cliente ? 'Para vender a crédito escoja el cliente.' : credito && b.prima >= t.total ? 'La prima cubre todo: márquela de contado.' : credito && b.forma !== 'unico' && !b.cuotas ? 'Indique en cuántos pagos.' : credito && primera < b.fecha ? 'El primer pago no puede ser antes de la venta.' : '';
+  const cobrar = () => accion.mutate({ ruta: '/ventas', cuerpo: { llave: b.llave, cliente_id: cliente?.id ?? null, fecha: b.fecha, tipo: b.tipo, medio: b.medio, nota: b.nota, lineas, prima: credito ? b.prima : 0, forma: b.forma, cuotas: b.forma === 'unico' ? 1 : b.cuotas || 1, primera: credito ? primera : undefined, cotizacion_id: b.cotizacion?.id ?? null, empleado_id: admin ? vendedor!.id : null } },
+    { onSuccess: (r) => { setHecha({ id: Number(r.id), numero: String(r.numero), vendedor: vendedor?.nombre ?? usuario.nombre, total: t.total, vuelto, saldo }); setB(vacio()); } });
   return (
     <>
       <Encabezado titulo={b.cotizacion ? `Cotización ${b.cotizacion.numero}` : 'Facturar'} bajada={b.cotizacion && 'Factúrela tal como está, o cambie lo que haga falta.'}>{b.lineas.length > 0 && <button type="button" className="boton texto-peligro" onClick={() => setB(vacio())}>{b.cotizacion ? 'Dejarla como estaba' : 'Vaciar'}</button>}</Encabezado>
@@ -91,7 +98,9 @@ export default function Facturar() {
           {lineas.length > 0 && <button type="button" className="ir-a-cobrar" onClick={() => document.getElementById('cobro')?.scrollIntoView({ behavior: 'smooth' })}><span>{contar(lineas.length, 'producto')}</span><b><Dinero v={t.total} /></b><span>Cobrar<ArrowDown size={16} aria-hidden /></span></button>}
         </div>
         <form id="cobro" className="panel venta-lado" onSubmit={(e) => { e.preventDefault(); if (!falta) cobrar(); }}>
-          <div className="campo"><label htmlFor="cliente">Cliente{!credito && <i> (opcional)</i>}</label><div className="fila-campo"><CampoSugerido id="cliente" valor={b.cliente} cambiar={(x) => poner({ cliente: x })} placeholder="Cliente de contado" sugerencias={activos.map((c) => etiqueta(c, clientes.data))} /><button type="button" className="boton" onClick={() => setNuevoCliente(true)} aria-label="Cliente nuevo" title="Cliente nuevo"><UserPlus size={17} /></button></div>
+          {admin ? <div className="campo"><label htmlFor="vendedor">Vendedor</label><div className="fila-campo"><select id="vendedor" required value={vendedor?.id ?? ''} onChange={(e) => poner({ vendedor: Number(e.target.value) })}><option value="" disabled>Escoja quién vendió</option>{venden.map((x) => <option key={x.id} value={x.id}>{x.nombre}{x.user_id === usuario.id ? ' (usted)' : ''}</option>)}</select><button type="button" className="boton" onClick={() => setNuevoEmpleado(true)}><UserPlus size={17} aria-hidden />Nuevo</button></div></div>
+            : <p className="vende"><span>Vendedor</span><b>{vendedor?.nombre ?? usuario.nombre}</b></p>}
+          <div className="campo"><label htmlFor="cliente">Cliente{!credito && <i> (opcional)</i>}</label><div className="fila-campo"><CampoSugerido id="cliente" valor={b.cliente} cambiar={(x) => poner({ cliente: x })} placeholder="Cliente de contado" sugerencias={activos.map((c) => etiqueta(c, clientes.data))} /><button type="button" className="boton" onClick={() => setNuevoCliente(true)} aria-label="Cliente nuevo"><UserPlus size={17} aria-hidden />Nuevo</button></div>
             {cliente && cliente.saldo > 0 && <small className={cliente.vencido ? 'negativo' : undefined}>Ya debe <Dinero v={cliente.saldo} />{cliente.vencido > 0 && <>, <Dinero v={cliente.vencido} /> atrasado</>}</small>}</div>
           <Pestanas etiqueta="Condición" valor={b.tipo} cambiar={(tipo) => poner({ tipo })} opciones={[['contado', 'De contado'], ['credito', 'A crédito']]} />
           {credito && <>
@@ -126,6 +135,7 @@ export default function Facturar() {
         campos={[{ n: 'cliente', e: 'Para quién', t: 'texto', ayuda: 'No hace falta que ya sea su cliente.' }, { n: 'vence', e: 'Vale hasta', t: 'fecha' }, { n: 'nota', e: 'Nota', t: 'nota', opcional: true, max: 300 }]}
         guardar={(v) => accion.mutate({ ruta: b.cotizacion ? `/cotizaciones/${b.cotizacion.id}` : '/cotizaciones', metodo: b.cotizacion ? 'PUT' : 'POST', listo: 'Cotización guardada', cuerpo: { ...v, ...(b.cotizacion ? {} : { llave: b.llave }), cliente_id: activos.find((c) => etiqueta(c, clientes.data) === String(v.cliente).trim())?.id ?? null, lineas } },
           { onSuccess: (r) => { setB(vacio()); navegar(`/cotizaciones/${r.id}`); } })} /></Ventana>}
+      {nuevoEmpleado && <EditorEmpleado cerrar={() => setNuevoEmpleado(false)} listo={(id) => setEsperado({ que: 'vendedor', id })} />}
       {nuevoCliente && <EditorCliente nombre={desconocido ? b.cliente.trim() : ''} cerrar={() => setNuevoCliente(false)} listo={(id) => setEsperado({ que: 'cliente', id })} />}
       {nuevoProducto !== null && <VentanaProducto nombre={nuevoProducto} cerrar={() => setNuevoProducto(null)} listo={(id) => setEsperado({ que: 'producto', id })} />}
     </>

@@ -7,27 +7,28 @@ import { cantidadPositiva, fecha, fechaPasada, llave, medio, monto, montoPositiv
 import { cartera } from '../cartera.ts';
 import { insertar, obtener, parecido, siguiente } from '../datos.ts';
 import { db, transaccion } from '../db.ts';
+import { quienVende } from '../empleados.ts';
 import { ErrorApi, idDe, leerCuerpo } from '../errores.ts';
 import { mover, vendeSinExistencia } from '../inventario.ts';
 import { armarLineas, filaLinea, lineas } from '../lineas.ts';
 import { auditar, permitir, type Entorno } from '../seguridad.ts';
 import { facturaDe } from './cotizaciones.ts';
 
-interface Venta { id: number; numero: string; cliente_id: number | null; cliente: string; fecha: string; tipo: 'contado' | 'credito'; total: number; costo: number; prima: number; saldo: number; anulada: string; hora: string; subtotal: number; user_id: number | null; usuario: string; devuelve_id: number | null; rebajado: number; reembolso: number }
+interface Venta { id: number; numero: string; cliente_id: number | null; cliente: string; fecha: string; tipo: 'contado' | 'credito'; total: number; costo: number; prima: number; saldo: number; anulada: string; hora: string; subtotal: number; user_id: number | null; usuario: string; empleado_id: number | null; vendedor: string; devuelve_id: number | null; rebajado: number; reembolso: number }
 interface LineaVendida { id: number; producto_id: number; codigo: string; nombre: string; unidad: string; cantidad: number; precio: number; descuento: number; tasa: number; impuesto: number; total: number; costo: number; devuelto: number }
 /** Los renglones de una factura con lo que ya se devolvió de cada uno. */
 const LINEAS = `SELECT l.id, l.producto_id, l.codigo, l.nombre, l.unidad, l.cantidad, l.precio, l.descuento, l.tasa, l.impuesto, l.total, l.costo,
   COALESCE((SELECT -SUM(d.cantidad) FROM venta_lineas d JOIN ventas x ON x.id = d.venta_id WHERE d.linea_id = l.id AND x.anulada = ''), 0) devuelto FROM venta_lineas l WHERE l.venta_id = ? AND l.empresa_id = ? ORDER BY l.id`
 export const ventas = new Hono<Entorno>();
 const PAGINA = 50;
-const rango = z.object({ desde: fecha, hasta: fecha, q: z.string().max(80).default(''), ver: z.enum(['todas', 'contado', 'credito', 'devoluciones', 'anuladas']).default('todas'), pagina: z.coerce.number().int().min(1).max(10_000).default(1) });
+const rango = z.object({ desde: fecha, hasta: fecha, q: z.string().max(80).default(''), ver: z.enum(['todas', 'contado', 'credito', 'devoluciones', 'anuladas']).default('todas'), vendedor: z.coerce.number().int().min(0).default(0), pagina: z.coerce.number().int().min(1).max(10_000).default(1) });
 
 ventas.get('/', async (c) => {
   const f = rango.parse(c.req.query());
-  const donde = `empresa_id = ? AND fecha BETWEEN ? AND ? AND (numero LIKE ? ESCAPE '\\' OR cliente LIKE ? ESCAPE '\\')${{ todas: '', contado: " AND tipo = 'contado' AND anulada = ''", credito: " AND tipo = 'credito' AND anulada = ''", devoluciones: " AND devuelve_id IS NOT NULL AND anulada = ''", anuladas: " AND anulada <> ''" }[f.ver]}`;
-  const args = [c.get('empresa'), f.desde, f.hasta, parecido(f.q), parecido(f.q)];
+  const donde = `empresa_id = ? AND fecha BETWEEN ? AND ? AND (numero LIKE ? ESCAPE '\\' OR cliente LIKE ? ESCAPE '\\')${{ todas: '', contado: " AND tipo = 'contado' AND anulada = ''", credito: " AND tipo = 'credito' AND anulada = ''", devoluciones: " AND devuelve_id IS NOT NULL AND anulada = ''", anuladas: " AND anulada <> ''" }[f.ver]}${f.vendedor ? ' AND empleado_id = ?' : ''}`;
+  const args = [c.get('empresa'), f.desde, f.hasta, parecido(f.q), parecido(f.q), ...(f.vendedor ? [f.vendedor] : [])];
   const r = await db.uno<{ cuantas: number; devoluciones: number; total: number }>(`SELECT COUNT(*) cuantas, COALESCE(SUM(devuelve_id IS NOT NULL), 0) devoluciones, COALESCE(SUM(CASE WHEN anulada = '' THEN total ELSE 0 END), 0) total FROM ventas WHERE ${donde}`, args);
-  return c.json({ ...r, paginas: Math.max(1, Math.ceil(r!.cuantas / PAGINA)), lista: await db.todos(`SELECT id, numero, cliente, fecha, hora, tipo, total, saldo, anulada, usuario, devuelve_id FROM ventas WHERE ${donde} ORDER BY fecha DESC, id DESC LIMIT ${PAGINA} OFFSET ?`, [...args, (f.pagina - 1) * PAGINA]) });
+  return c.json({ ...r, paginas: Math.max(1, Math.ceil(r!.cuantas / PAGINA)), lista: await db.todos(`SELECT id, numero, cliente, fecha, hora, tipo, total, saldo, anulada, vendedor, devuelve_id FROM ventas WHERE ${donde} ORDER BY fecha DESC, id DESC LIMIT ${PAGINA} OFFSET ?`, [...args, (f.pagina - 1) * PAGINA]) });
 });
 ventas.get('/:id', async (c) => {
   const e = c.get('empresa');
@@ -46,7 +47,7 @@ ventas.get('/:id', async (c) => {
 
 const nueva = z.object({
   llave, cliente_id: ref.nullable().default(null), fecha: fechaPasada.optional(), tipo: z.enum(['contado', 'credito']), medio, nota: opcional(300), lineas,
-  prima: monto.default(0), forma: z.enum(Object.keys(FORMAS) as [Forma, ...Forma[]]).default('unico'), cuotas: z.number().int().min(1).max(120).default(1), primera: fecha.optional(), cotizacion_id: ref.nullable().default(null),
+  prima: monto.default(0), forma: z.enum(Object.keys(FORMAS) as [Forma, ...Forma[]]).default('unico'), cuotas: z.number().int().min(1).max(120).default(1), primera: fecha.optional(), cotizacion_id: ref.nullable().default(null), empleado_id: ref.nullable().default(null),
 });
 ventas.post('/', permitir('admin', 'vendedor'), async (c) => {
   const e = c.get('empresa');
@@ -62,6 +63,7 @@ ventas.post('/', permitir('admin', 'vendedor'), async (c) => {
     }
     const cfg = (await t.uno<{ cobra_iva: number; vende_sin_existencia: number }>('SELECT cobra_iva, vende_sin_existencia FROM empresas WHERE id = ?', [e]))!;
     const x = await armarLineas(t, e, d.lineas.map((l) => ({ ...l, tasa: undefined })), Boolean(cfg.cobra_iva)); // al vender, el IVA es siempre el del producto
+    const vendio = await quienVende(t, e, u, d.empleado_id);
     const cliente = d.cliente_id ? await obtener<{ id: number; nombre: string; limite: number; activo: number }>(t, 'clientes', e, d.cliente_id) : null;
     const credito = d.tipo === 'credito';
     if (credito) {
@@ -78,7 +80,7 @@ ventas.post('/', permitir('admin', 'vendedor'), async (c) => {
     const numero = await siguiente(t, e, 'sig_factura');
     const id = await insertar(t, 'ventas', e, {
       numero, llave: d.llave, cliente_id: cliente?.id ?? null, cliente: cliente?.nombre ?? 'Cliente de contado', fecha: dia, hora: horaLocal(), tipo: d.tipo, forma: credito ? d.forma : '', subtotal: x.subtotal, descuento: x.descuento, impuesto: x.impuesto,
-      total: x.total, costo: costos.reduce((s, n) => s + n, 0), prima: credito ? d.prima : 0, saldo, nota: d.nota, user_id: u.id, usuario: u.nombre,
+      total: x.total, costo: costos.reduce((s, n) => s + n, 0), prima: credito ? d.prima : 0, saldo, nota: d.nota, user_id: u.id, usuario: u.nombre, empleado_id: vendio.id, vendedor: vendio.nombre,
     });
     for (const [i, l] of x.lineas.entries()) {
       if (!l.p.activo) throw new ErrorApi(409, `${l.p.nombre} está desactivado.`);
@@ -92,6 +94,22 @@ ventas.post('/', permitir('admin', 'vendedor'), async (c) => {
     return { id, numero };
   });
   return c.json(r, 201);
+});
+
+/** Corrige quién vendió. Sus devoluciones van con la misma persona. */
+ventas.put('/:id/vendedor', permitir('admin'), async (c) => {
+  const e = c.get('empresa');
+  const u = c.get('usuario');
+  const { empleado_id } = await leerCuerpo(c, z.object({ empleado_id: ref }));
+  await transaccion(async (t) => {
+    const v = await obtener<Venta>(t, 'ventas', e, idDe(c));
+    if (v.devuelve_id) throw new ErrorApi(409, 'Cámbielo en la factura de donde salió la devolución.');
+    if (v.anulada) throw new ErrorApi(409, 'Esta factura está anulada.');
+    const x = await quienVende(t, e, u, empleado_id);
+    await t.correr('UPDATE ventas SET empleado_id = ?, vendedor = ? WHERE (id = ? OR devuelve_id = ?) AND empresa_id = ?', [x.id, x.nombre, v.id, v.id, e]);
+    await auditar(t, u, 'Cambió quién vendió', `${v.numero}: de ${v.vendedor} a ${x.nombre}`);
+  });
+  return c.json({ ok: true });
 });
 
 /** La factura no se borra: queda anulada, el inventario vuelve y su dinero deja de contar. */
@@ -151,7 +169,7 @@ ventas.post('/:id/devolver', permitir('admin'), async (c) => {
     // Lleva a quien vendió, para que sus ventas queden netas; quién la hizo queda en la bitácora.
     const id = await insertar(t, 'ventas', e, {
       numero, llave: d.llave, cliente_id: v.cliente_id, cliente: v.cliente, fecha: hoy(), hora: horaLocal(), tipo: v.tipo, subtotal: suma('impuesto') - total, descuento: -suma('descuento'), impuesto: -suma('impuesto'), total: -total, costo: -suma('costo'),
-      prima: v.tipo === 'credito' ? rebaja - total : 0, saldo: 0, nota: d.nota, user_id: v.user_id, usuario: v.usuario, devuelve_id: v.id, reembolso: total - rebaja, medio_reembolso: total > rebaja ? d.medio : '',
+      prima: v.tipo === 'credito' ? rebaja - total : 0, saldo: 0, nota: d.nota, user_id: v.user_id, usuario: v.usuario, empleado_id: v.empleado_id, vendedor: v.vendedor, devuelve_id: v.id, reembolso: total - rebaja, medio_reembolso: total > rebaja ? d.medio : '',
     });
     for (const x of partes) {
       await insertar(t, 'venta_lineas', e, { venta_id: id, linea_id: x.l.id, producto_id: x.l.producto_id, codigo: x.l.codigo, nombre: x.l.nombre, unidad: x.l.unidad, cantidad: -x.cantidad, precio: x.l.precio, descuento: -x.descuento, tasa: x.l.tasa, impuesto: -x.impuesto, total: -x.total, costo: -x.costo });

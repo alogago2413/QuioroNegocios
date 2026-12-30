@@ -155,7 +155,16 @@ export const MIGRACIONES: string[][] = [[
   'ALTER TABLE venta_lineas ADD COLUMN linea_id INTEGER REFERENCES venta_lineas(id) ON DELETE CASCADE',
   'CREATE INDEX ix_ventas_devuelve ON ventas(devuelve_id)',
   'CREATE INDEX ix_venta_lineas_linea ON venta_lineas(linea_id)',
+], [
+  // Quién vendió ya no es siempre quien tenía la sesión abierta. `usuario` sigue diciendo quién registró la factura.
+  `CREATE TABLE empleados (${id}, ${empresa}, nombre TEXT NOT NULL, telefono TEXT NOT NULL DEFAULT '', user_id INTEGER UNIQUE REFERENCES usuarios(id) ON DELETE SET NULL, activo INTEGER NOT NULL DEFAULT 1)`,
+  'CREATE INDEX ix_empleados_empresa ON empleados(empresa_id)',
+  "INSERT INTO empleados (empresa_id, nombre, user_id, activo) SELECT empresa_id, nombre, id, rol <> 'consulta' AND estado = 'activo' FROM usuarios u WHERE empresa_id IS NOT NULL AND (rol <> 'consulta' OR EXISTS (SELECT 1 FROM ventas v WHERE v.user_id = u.id))",
+  'ALTER TABLE ventas ADD COLUMN empleado_id INTEGER REFERENCES empleados(id)',
+  "ALTER TABLE ventas ADD COLUMN vendedor TEXT NOT NULL DEFAULT ''",
+  'UPDATE ventas SET empleado_id = (SELECT p.id FROM empleados p WHERE p.user_id = ventas.user_id), vendedor = usuario',
+  'CREATE INDEX ix_ventas_empleado ON ventas(empleado_id, fecha)',
 ]];
 
 /** Todo lo de una empresa, en el orden en que se puede borrar. */
-export const TABLAS_EMPRESA = ['cotizacion_lineas', 'cotizaciones', 'movimientos', 'cobros', 'recibos', 'cuotas', 'venta_lineas', 'ventas', 'pagos', 'compra_lineas', 'compras', 'gastos', 'productos', 'categorias', 'clientes', 'proveedores', 'auditoria'];
+export const TABLAS_EMPRESA = ['cotizacion_lineas', 'cotizaciones', 'movimientos', 'cobros', 'recibos', 'cuotas', 'venta_lineas', 'ventas', 'empleados', 'pagos', 'compra_lineas', 'compras', 'gastos', 'productos', 'categorias', 'clientes', 'proveedores', 'auditoria'];

@@ -5,6 +5,7 @@ import { armarUsuario, sufijoEmpresa, USUARIO } from '../shared/usuario.ts';
 import { correo, nombrePersona } from './campos.ts';
 import { avisar, correoTemporal } from './correos-acceso.ts';
 import { db, transaccion, type Consultas } from './db.ts';
+import { igualarEmpleado } from './empleados.ts';
 import { ErrorApi } from './errores.ts';
 import { auditar, crearHash, huella, identidad, limitar, limpiarLimite, nuevoToken, type Usuario } from './seguridad.ts';
 
@@ -39,6 +40,7 @@ export async function agregarUsuario(yo: Usuario, empresa: { id: number; nombre:
   const nuevo = await transaccion(async (t) => {
     const usuario = await usuarioLibre(t, d.nombre, d.apellidos, empresa.nombre);
     const id = await insertarUsuario(t, empresa.id, { nombre: `${d.nombre} ${d.apellidos}`, correo: d.correo, usuario, rol: d.rol }, temporal);
+    await igualarEmpleado(t, empresa.id, { id, nombre: `${d.nombre} ${d.apellidos}`, rol: d.rol, estado: 'activo' });
     await auditar(t, yo, 'Creó un usuario', yo.empresa_id ? usuario : `${usuario} en ${empresa.nombre}`);
     return { id, usuario, correo: d.correo };
   });
@@ -91,6 +93,7 @@ export async function cambiarUsuario(yo: Usuario, u: Usuario, d: z.output<typeof
       if (await t.uno('SELECT 1 x FROM usuarios WHERE usuario = ? AND id <> ?', [d.usuario, u.id])) throw new ErrorApi(409, 'Ya hay alguien con ese usuario.');
     }
     await t.correr('UPDATE usuarios SET usuario = ?, nombre = ?, rol = ?, estado = ? WHERE id = ?', [d.usuario ?? u.usuario, d.nombre ?? u.nombre, d.rol ?? u.rol, d.estado ?? u.estado, u.id]);
+    await igualarEmpleado(t, u.empresa_id!, { id: u.id, nombre: d.nombre ?? u.nombre, rol: d.rol ?? u.rol, estado: d.estado ?? u.estado });
     if (u.rol === 'admin' && u.estado === 'activo' && !await t.uno("SELECT 1 x FROM usuarios WHERE empresa_id = ? AND rol = 'admin' AND estado = 'activo'", [u.empresa_id])) throw new ErrorApi(409, 'La empresa debe tener al menos un administrador activo.');
     if (d.estado === 'bloqueado') await t.correr('DELETE FROM sesiones WHERE user_id = ?', [u.id]);
     await auditar(t, yo, 'Cambió un usuario', `${identidad(u)}: ${[d.nombre && 'nombre', d.usuario && d.usuario !== u.usuario && `usuario ${d.usuario}`, d.rol && `rol ${d.rol}`, d.estado].filter(Boolean).join(', ')}`);

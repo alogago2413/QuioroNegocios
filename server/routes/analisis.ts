@@ -19,7 +19,7 @@ analisis.get('/resumen', async (c) => {
   const dia = hoy();
   const vendedor = u.rol === 'vendedor';
   // Quien vende ve sus propias ventas; las cifras del negocio son del administrador.
-  const mias = vendedor ? ' AND user_id = ?' : '';
+  const mias = vendedor ? ' AND empleado_id = (SELECT id FROM empleados WHERE user_id = ?)' : '';
   const args = (...x: (string | number)[]) => [e, ...x, ...(vendedor ? [u.id] : [])];
   const cobrar = await cartera(db, e, dia);
   const comun = {
@@ -87,6 +87,12 @@ const rango = (c: Context) => {
   if (f.desde > f.hasta) throw new ErrorApi(422, 'La fecha inicial es posterior a la final.');
   return f;
 };
+/** Las ventas de cada quien, ya sin lo devuelto ni lo anulado. */
+const POR_VENDEDOR = `SELECT v.empleado_id id, COALESCE(p.nombre, MAX(v.vendedor)) nombre, SUM(v.devuelve_id IS NULL) cuantas, SUM(v.total) total, COALESCE(SUM(CASE WHEN v.tipo = 'contado' THEN v.total END), 0) contado, COALESCE(SUM(CASE WHEN v.tipo = 'credito' THEN v.total END), 0) credito,
+  SUM(v.descuento) descuento, COALESCE(-SUM(CASE WHEN v.devuelve_id IS NOT NULL THEN v.total END), 0) devuelto, SUM(v.subtotal - v.costo) ganancia, COALESCE(SUM(v.saldo), 0) pendiente
+  FROM ventas v LEFT JOIN empleados p ON p.id = v.empleado_id WHERE v.empresa_id = ? AND v.fecha BETWEEN ? AND ? AND v.anulada = '' GROUP BY v.empleado_id ORDER BY total DESC`;
+const porVendedor = (e: number, desde: string, hasta: string) => db.todos(POR_VENDEDOR, [e, desde, hasta]);
+analisis.get('/reportes/vendedores', negocio, async (c) => { const { desde, hasta } = rango(c); return c.json(await porVendedor(c.get('empresa'), desde, hasta)); });
 analisis.get('/reportes', negocio, async (c) => {
   const e = c.get('empresa');
   const { desde, hasta } = rango(c);
@@ -104,7 +110,7 @@ analisis.get('/reportes', negocio, async (c) => {
     ventas: v, ...g, utilidad: v.neto - v.costo - g.gastos + g.ingresos,
     productos: await db.todos(`SELECT p.id, p.nombre, p.unidad, SUM(l.cantidad) cantidad, SUM(l.total) total, SUM(l.total - l.impuesto - l.costo) ganancia ${lineas} GROUP BY p.id ORDER BY total DESC LIMIT 50`, a),
     categorias: await db.todos(`SELECT (SELECT k.nombre FROM categorias k WHERE k.id = p.categoria_id) nombre, SUM(l.total) total ${lineas} GROUP BY p.categoria_id ORDER BY total DESC`, a),
-    vendedores: await db.todos("SELECT usuario nombre, SUM(devuelve_id IS NULL) cuantas, SUM(total) total FROM ventas WHERE empresa_id = ? AND fecha BETWEEN ? AND ? AND anulada = '' GROUP BY user_id ORDER BY total DESC", a),
+    vendedores: await porVendedor(e, desde, hasta),
     gastos_categoria: await db.todos("SELECT categoria nombre, SUM(monto) total FROM gastos WHERE empresa_id = ? AND fecha BETWEEN ? AND ? AND tipo = 'gasto' GROUP BY categoria ORDER BY total DESC", a),
     iva_ventas: await db.todos("SELECT l.tasa, SUM(l.total - l.impuesto) base, SUM(l.impuesto) impuesto FROM venta_lineas l JOIN ventas v ON v.id = l.venta_id WHERE l.empresa_id = ? AND v.fecha BETWEEN ? AND ? AND v.anulada = '' GROUP BY l.tasa ORDER BY l.tasa DESC", a),
     iva_compras: await db.todos("SELECT l.tasa, SUM(l.total - l.impuesto) base, SUM(l.impuesto) impuesto FROM compra_lineas l JOIN compras k ON k.id = l.compra_id WHERE l.empresa_id = ? AND k.fecha BETWEEN ? AND ? AND k.anulada = '' GROUP BY l.tasa ORDER BY l.tasa DESC", a),
@@ -115,12 +121,13 @@ analisis.get('/reportes', negocio, async (c) => {
 
 /** Un texto que empieza con = + - @ lo ejecutaría Excel como fórmula. */
 const celda = (x: unknown) => { const t = typeof x === 'number' ? String(x).replace('.', ',') : String(x ?? '').replace(/^[=+\-@\t\r]/, "'$&"); return /[";\n\r]/.test(t) ? `"${t.replaceAll('"', '""')}"` : t; };
-type Fila = Record<'subtotal' | 'impuesto' | 'total' | 'costo' | 'saldo' | 'monto' | 'existencia' | 'minimo' | 'precio' | 'tasa' | 'activo' | 'devuelve_id', number>
-  & Record<'numero' | 'fecha' | 'cliente' | 'tipo' | 'usuario' | 'anulada' | 'factura' | 'proveedor' | 'concepto' | 'categoria' | 'pagado' | 'codigo' | 'barras' | 'nombre' | 'unidad', string> & { medio: Medio };
+type Fila = Record<'subtotal' | 'impuesto' | 'total' | 'costo' | 'saldo' | 'monto' | 'existencia' | 'minimo' | 'precio' | 'tasa' | 'activo' | 'devuelve_id' | 'cuantas' | 'contado' | 'credito' | 'descuento' | 'devuelto' | 'ganancia' | 'pendiente', number>
+  & Record<'numero' | 'fecha' | 'cliente' | 'tipo' | 'usuario' | 'vendedor' | 'anulada' | 'factura' | 'proveedor' | 'concepto' | 'categoria' | 'pagado' | 'codigo' | 'barras' | 'nombre' | 'unidad', string> & { medio: Medio };
 const EXPORTA: Record<string, { sql: string; fechas: boolean; columnas: [string, (f: Fila) => unknown][] }> = {
-  ventas: { fechas: true, sql: 'SELECT * FROM ventas WHERE empresa_id = ? AND fecha BETWEEN ? AND ? ORDER BY fecha, id', columnas: [['Número', (f) => f.numero], ['Fecha', (f) => f.fecha], ['Cliente', (f) => f.cliente], ['Tipo', (f) => (f.devuelve_id ? 'devolución' : f.tipo)], ['Sin IVA', (f) => f.subtotal / 100], ['IVA', (f) => f.impuesto / 100], ['Total', (f) => f.total / 100], ['Costo', (f) => f.costo / 100], ['Saldo', (f) => f.saldo / 100], ['Vendió', (f) => f.usuario], ['Estado', (f) => (f.anulada ? 'Anulada' : 'Vigente')]] },
+  ventas: { fechas: true, sql: 'SELECT * FROM ventas WHERE empresa_id = ? AND fecha BETWEEN ? AND ? ORDER BY fecha, id', columnas: [['Número', (f) => f.numero], ['Fecha', (f) => f.fecha], ['Cliente', (f) => f.cliente], ['Tipo', (f) => (f.devuelve_id ? 'devolución' : f.tipo)], ['Sin IVA', (f) => f.subtotal / 100], ['IVA', (f) => f.impuesto / 100], ['Total', (f) => f.total / 100], ['Costo', (f) => f.costo / 100], ['Saldo', (f) => f.saldo / 100], ['Vendedor', (f) => f.vendedor], ['Registró', (f) => f.usuario], ['Estado', (f) => (f.anulada ? 'Anulada' : 'Vigente')]] },
   compras: { fechas: true, sql: 'SELECT * FROM compras WHERE empresa_id = ? AND fecha BETWEEN ? AND ? ORDER BY fecha, id', columnas: [['Número', (f) => f.numero], ['Factura', (f) => f.factura], ['Fecha', (f) => f.fecha], ['Proveedor', (f) => f.proveedor], ['Tipo', (f) => f.tipo], ['Sin IVA', (f) => f.subtotal / 100], ['IVA', (f) => f.impuesto / 100], ['Total', (f) => f.total / 100], ['Saldo', (f) => f.saldo / 100], ['Estado', (f) => (f.anulada ? 'Anulada' : 'Vigente')]] },
   gastos: { fechas: true, sql: 'SELECT * FROM gastos WHERE empresa_id = ? AND fecha BETWEEN ? AND ? ORDER BY fecha, id', columnas: [['Fecha', (f) => f.fecha], ['Tipo', (f) => f.tipo], ['Concepto', (f) => f.concepto], ['Categoría', (f) => f.categoria], ['Monto', (f) => f.monto / 100], ['Forma de pago', (f) => MEDIOS[f.medio]], ['Pagado', (f) => f.pagado]] },
+  vendedores: { fechas: true, sql: POR_VENDEDOR, columnas: [['Vendedor', (f) => f.nombre], ['Facturas', (f) => f.cuantas], ['Contado', (f) => f.contado / 100], ['Crédito', (f) => f.credito / 100], ['Descuentos', (f) => f.descuento / 100], ['Devuelto', (f) => f.devuelto / 100], ['Total', (f) => f.total / 100], ['Ganancia', (f) => f.ganancia / 100], ['Por cobrar', (f) => f.pendiente / 100]] },
   inventario: { fechas: false, sql: 'SELECT p.*, k.nombre categoria FROM productos p JOIN categorias k ON k.id = p.categoria_id WHERE p.empresa_id = ? ORDER BY p.nombre COLLATE NOCASE', columnas: [['Código', (f) => f.codigo], ['Código de barras', (f) => f.barras], ['Producto', (f) => f.nombre], ['Categoría', (f) => f.categoria], ['Unidad', (f) => f.unidad], ['Existencia', (f) => f.existencia / MIL], ['Mínimo', (f) => f.minimo / MIL], ['Costo', (f) => f.costo / 100], ['Precio', (f) => f.precio / 100], ['IVA', (f) => nombreTasa(f.tasa)], ['Activo', (f) => (f.activo ? 'Sí' : 'No')]] },
 };
 analisis.get('/exportar/:que', negocio, async (c) => {

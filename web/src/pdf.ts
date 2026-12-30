@@ -7,7 +7,7 @@ import { fechaLarga, hoy } from '../../shared/fechas.ts';
 import { MARCA, LOGO } from '../../shared/marca.ts';
 import { MEDIOS, nombreTasa, plazo } from '../../shared/negocio.ts';
 import { fechaTexto } from './contexto.ts';
-import type { ClienteDetalle, Cotizacion, Empresa, Recibo, Venta } from './tipos.ts';
+import type { ClienteDetalle, Cotizacion, Empresa, Recibo, Venta, VentasDe } from './tipos.ts';
 
 const TINTA = '#12262d', LINEA = '#d9e2e4', SUAVE = '#5b6f77', FONDO = '#eef4f4', OSCURO = '#24414a', ACENTO = '#0b7a75', ROJO = '#b3341f';
 const INTERNO = 'Comprobante interno. No es un comprobante electrónico del Ministerio de Hacienda.';
@@ -82,7 +82,7 @@ function pdfDevolucion(v: Venta, e: Empresa): Promise<Blob> {
   return crear(`Devolución ${v.numero}`, [
     membrete(e, 'Devolución', v.numero, `${fechaLarga(v.fecha)}, ${v.hora}`),
     ...(v.anulada ? [anulado(v.motivo)] : []),
-    fichas(dato('Cliente', datosCliente(x)), dato('De la factura', v.devuelve?.numero ?? ''), dato('Vendió', v.usuario)),
+    fichas(dato('Cliente', datosCliente(x)), dato('De la factura', v.devuelve?.numero ?? ''), dato('Vendedor', v.vendedor)),
     tablaProductos(x),
     cierre(v.nota, x.impuesto > 0, [...sumas(x), ...(v.reembolso ? [[{ text: `Devuelto en ${MEDIOS[v.medio_reembolso || 'otro'].toLowerCase()}` }, num(v.reembolso)]] : []), ...(rebaja ? [[{ text: 'Rebajado de lo que debía' }, num(rebaja)]] : [])]),
   ]);
@@ -99,7 +99,7 @@ export function pdfFactura(v: Venta, e: Empresa): Promise<Blob> {
   return crear(`Factura ${v.numero}`, [
     membrete(e, 'Factura', v.numero, `${fechaLarga(v.fecha)}, ${v.hora}`),
     ...(v.anulada ? [anulado(v.motivo)] : []),
-    fichas(dato('Cliente', datosCliente(v)), dato('Condición', v.tipo === 'credito' ? `Crédito${v.forma && v.forma !== 'unico' && v.cuotas.length ? ` a ${plazo(v.forma, v.cuotas.length)}` : ''}` : `Contado${formas ? `, ${formas.toLowerCase()}` : ''}`), dato('Atendió', v.usuario)),
+    fichas(dato('Cliente', datosCliente(v)), dato('Condición', v.tipo === 'credito' ? `Crédito${v.forma && v.forma !== 'unico' && v.cuotas.length ? ` a ${plazo(v.forma, v.cuotas.length)}` : ''}` : `Contado${formas ? `, ${formas.toLowerCase()}` : ''}`), dato('Vendedor', v.vendedor)),
     tablaProductos(v),
     cierre(v.nota, conIva, totales),
     ...(v.cuotas.length && v.saldo ? [{ unbreakable: true, margin: [0, 0, 0, 14], stack: [subtitulo(v.cuotas.length === 1 ? 'Fecha de pago' : 'Plan de pagos'), { table: { headerRows: 1, widths: [40, '*', 90, 90], body: [cabecera(['Pago', 'Vence'], ['Monto', 'Pendiente']), ...v.cuotas.map((q): TableCell[] => [{ text: String(q.n) }, { text: fechaLarga(q.fecha) }, num(q.monto), num(q.monto - q.pagado)])] }, layout: CUADRO }] } as Content] : []),
@@ -121,6 +121,19 @@ export function pdfRecibo(r: Recibo, e: Empresa): Promise<Blob> {
     { text: INTERNO, fontSize: 7, color: SUAVE, alignment: 'center', margin: [0, 12, 0, 7] },
     { columns: [{ text: '', width: '*' }, sello(100), { text: '', width: '*' }] },
   ], true);
+}
+
+export function pdfVendedores(lista: VentasDe[], desde: string, hasta: string, e: Empresa): Promise<Blob> {
+  const suma = (k: 'cuantas' | 'contado' | 'credito' | 'total') => lista.reduce((t, v) => t + v[k], 0);
+  const n = (x: number, extra: object = {}): TableCell => ({ text: String(x), alignment: 'right', ...extra });
+  const total = suma('total');
+  return crear('Ventas por vendedor', [
+    membrete(e, 'Reporte', 'Ventas por vendedor', `Del ${fechaLarga(desde)} al ${fechaLarga(hasta)}`),
+    { table: { headerRows: 1, dontBreakRows: true, widths: ['*', 50, 82, 82, 86, 44], body: [cabecera(['Vendedor'], ['Facturas', 'Contado', 'Crédito', 'Total', 'Parte']),
+      ...lista.map((v): TableCell[] => [{ text: v.nombre }, n(v.cuantas), num(v.contado), num(v.credito), num(v.total, { bold: true }), { text: total > 0 ? `${Math.round(v.total / total * 100)} %` : '', alignment: 'right' }]),
+      [{ text: 'Total', bold: true }, n(suma('cuantas'), { bold: true }), num(suma('contado'), { bold: true }), num(suma('credito'), { bold: true }), num(total, { bold: true }), { text: '' }]] }, layout: CUADRO, margin: [0, 0, 0, 12] },
+    { text: 'Montos en colones. Ya se restaron las devoluciones y no cuentan las facturas anuladas.', color: SUAVE, fontSize: 8.5 },
+  ]);
 }
 
 export function pdfEstado(c: ClienteDetalle, e: Empresa): Promise<Blob> {
