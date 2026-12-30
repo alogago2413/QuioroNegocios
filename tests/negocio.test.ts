@@ -202,9 +202,83 @@ describe('inventario', () => {
     await z.hacer(`/categorias/${limpieza}`, undefined, 'DELETE');
     expect((await z.ver('/categorias')).map((c: Json) => [c.nombre, c.letras, c.productos])).toEqual([['General', 'GEN', 0]]);
   });
+  it('sube varios a la vez, crea las categorías y al repetir el archivo no duplica', async () => {
+    const { admin: b } = await crearEmpresa('Sube productos', 'sube@prueba.test');
+    const x = (nombre: string, categoria: string, mas: object = {}) => ({ nombre, categoria, precio: 113_000, costo: 60_000, tasa: 1300, unidad: 'unidad', inventario: true, minimo: 0, inicial: 5000, barras: '', nota: '', ...mas });
+    const lista = [...Array.from({ length: 230 }, (_, i) => x(`Cosa ${i}`, 'Abarrotes')), x('Leche', 'Lácteos', { barras: '744' }), x('LECHE', 'lácteos'), x('Otra', 'Lácteos', { barras: '744' }), x('Envío', 'Servicios', { inventario: false })];
+    expect(await b.hacer('/productos/subir', { lista })).toEqual({ creados: 232, repetidos: 2, categorias: 3 });
+    expect((await b.hacer('/productos/subir', { lista })).creados).toBe(0);
+    const todos = await b.ver('/productos');
+    expect(new Set(todos.map((p: Json) => p.codigo)).size).toBe(232);
+    const leche = todos.find((p: Json) => p.nombre === 'Leche');
+    expect([leche.codigo, leche.existencia, (await b.ver(`/productos/${leche.id}`)).movimientos.length]).toEqual(['LAC-0001', 5000, 1]);
+    expect(todos.find((p: Json) => p.nombre === 'Envío').existencia).toBe(0);
+    const k = (await b.ver('/categorias')).find((y: Json) => y.nombre === 'Abarrotes');
+    expect((await b.ver(`/productos/${(await b.hacer('/productos', { ...producto(b, { nombre: 'Nuevo' }), categoria_id: k.id })).id}`)).codigo).toBe('ABA-0231');
+    expect((await b.pedir('POST', '/productos/subir', { lista: [x('Mal', 'A', { precio: -1 })] })).estado).toBe(422);
+    const v = await crearUsuario(b, 'vendedor', 'vende.sube@prueba.test');
+    expect((await v.pedir('POST', '/productos/subir', { lista: [x('Z', 'A')] })).estado).toBe(403);
+  });
   it('no repite el código de barras', async () => {
     await nuevo(0, { barras: 'REP' });
     expect((await a.pedir('POST', '/productos', producto(a, { barras: 'REP' }))).estado).toBe(409);
+  });
+});
+
+describe('devoluciones', () => {
+  const devolver = (lineas: object[], x: object = {}) => ({ llave: crypto.randomUUID(), medio: 'efectivo', vuelve: true, nota: '', lineas, ...x });
+  it('de contado: por partes suma lo mismo, entrega el dinero y los reportes quedan netos', async () => {
+    const dia = hoy(), p = await nuevo(10), otro = await nuevo(5);
+    const antes = await a.ver(`/reportes?desde=${dia}&hasta=${dia}`);
+    const { id } = await a.hacer('/ventas', venta([linea(p, 3, 33_333, 1_000), linea(otro, 1, 50_000)]));
+    const v = await a.ver(`/ventas/${id}`);
+    const l = v.lineas[0];
+    const cuerpo = devolver([{ id: l.id, cantidad: 1000 }]);
+    const [d1, igual] = await Promise.all([a.hacer(`/ventas/${id}/devolver`, cuerpo), a.hacer(`/ventas/${id}/devolver`, cuerpo)]);
+    expect(igual.id).toBe(d1.id);
+    expect(await hay(p)).toBe(8);
+    expect((await a.pedir('POST', `/ventas/${id}/devolver`, devolver([{ id: l.id, cantidad: 2001 }]))).estado).toBe(409);
+    expect((await a.pedir('POST', `/ventas/${id}/anular`, { motivo: 'x' })).estado).toBe(409);
+    const d2 = await a.hacer(`/ventas/${id}/devolver`, devolver([{ id: l.id, cantidad: 2000 }], { vuelve: false }));
+    const [x1, x2] = [await a.ver(`/ventas/${d1.id}`), await a.ver(`/ventas/${d2.id}`)];
+    expect(x1.total + x2.total).toBe(-l.total);
+    expect(x1.impuesto + x2.impuesto).toBe(-l.impuesto);
+    expect([x1.subtotal + x1.impuesto, x1.reembolso, x2.costo, x1.devuelve.id]).toEqual([x1.total, -x1.total, 0, id]);
+    expect(await hay(p)).toBe(8); // lo dañado no vuelve
+    const luego = await a.ver(`/reportes?desde=${dia}&hasta=${dia}`);
+    expect(luego.ventas.total - antes.ventas.total).toBe(v.lineas[1].total);
+    expect(luego.ventas.cuantas - antes.ventas.cuantas).toBe(1);
+    expect((await a.ver(`/caja?fecha=${dia}`)).lista.filter((m: Json) => m.clase === 'devolucion').reduce((s: number, m: Json) => s + m.monto, 0)).toBe(-l.total);
+    expect((await a.pedir('POST', `/ventas/${d1.id}/devolver`, devolver([{ id: x1.lineas[0].id, cantidad: 1000 }]))).estado).toBe(409);
+    await a.hacer(`/ventas/${d1.id}/anular`, { motivo: 'No era' });
+    expect(await hay(p)).toBe(7);
+    expect((await a.ver(`/ventas/${id}`)).lineas[0].devuelto).toBe(2000);
+  });
+  it('a crédito: primero baja la deuda, quita los últimos pagos y lo que sobra se entrega', async () => {
+    const p = await nuevo(10), k = await cliente();
+    const { id } = await a.hacer('/ventas', venta([linea(p, 4, 100_000)], { tipo: 'credito', cliente_id: k, forma: 'mensual', cuotas: 4, primera: sumarDias(hoy(), 30) }));
+    const l = (await a.ver(`/ventas/${id}`)).lineas[0].id;
+    await a.hacer('/cobranza', abonar(k, 100_000, { venta_id: id }));
+    const d = await a.hacer(`/ventas/${id}/devolver`, devolver([{ id: l, cantidad: 1000 }]));
+    let v = await a.ver(`/ventas/${id}`);
+    expect([v.saldo, v.rebajado, v.cuotas.map((c: Json) => c.estado)]).toEqual([200_000, 100_000, ['pagada', 'pendiente', 'pendiente']]);
+    expect((await a.ver(`/clientes/${k}`)).deben[0].faltan).toHaveLength(2);
+    const resto = await a.hacer(`/ventas/${id}/devolver`, devolver([{ id: l, cantidad: 3000 }], { medio: 'sinpe' }));
+    v = await a.ver(`/ventas/${id}`);
+    expect([v.saldo, v.rebajado, (await a.ver(`/ventas/${resto.id}`)).reembolso]).toEqual([0, 300_000, 100_000]);
+    await a.hacer(`/ventas/${resto.id}/anular`, { motivo: 'x' });
+    await a.hacer(`/ventas/${d.id}/anular`, { motivo: 'x' });
+    v = await a.ver(`/ventas/${id}`);
+    expect([v.saldo, v.rebajado, v.cuotas.length, await hay(p)]).toEqual([300_000, 0, 4, 6]);
+  });
+  it('solo el administrador, y nunca en la factura de otra empresa', async () => {
+    const { admin: b } = await crearEmpresa('Ajena devoluciones', 'ajena.dev@prueba.test');
+    const p = await nuevo(3);
+    const { id } = await a.hacer('/ventas', venta([linea(p, 1, 1000)]));
+    const l = (await a.ver(`/ventas/${id}`)).lineas[0].id;
+    expect((await b.pedir('POST', `/ventas/${id}/devolver`, devolver([{ id: l, cantidad: 1000 }]))).estado).toBe(404);
+    const v = await crearUsuario(a, 'vendedor', 'vende.dev@prueba.test');
+    expect((await v.pedir('POST', `/ventas/${id}/devolver`, devolver([{ id: l, cantidad: 1000 }]))).estado).toBe(403);
   });
 });
 
