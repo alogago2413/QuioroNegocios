@@ -30,6 +30,7 @@ const Clientes = lazy(() => import('./pages/clientes.tsx'));
 const Cliente = lazy(() => import('./pages/cliente.tsx'));
 const Productos = lazy(() => import('./pages/productos.tsx'));
 const Producto = lazy(() => import('./pages/producto.tsx'));
+const ProductosSubir = lazy(() => import('./pages/productos-subir.tsx'));
 const ProductoEditar = lazy(() => import('./pages/producto-editar.tsx'));
 const Categorias = lazy(() => import('./pages/categorias.tsx'));
 const Compras = lazy(() => import('./pages/compras.tsx'));
@@ -74,7 +75,7 @@ function App() {
       <Route path="/clientes/:id" element={<Cliente />} />
       <Route path="/productos" element={<Productos />} />
       <Route path="/productos/:id" element={<Producto />} />
-      {admin && <><Route path="/productos/nuevo" element={<ProductoEditar />} /><Route path="/productos/:id/editar" element={<ProductoEditar />} /></>}
+      {admin && <><Route path="/productos/subir" element={<ProductosSubir />} /><Route path="/productos/nuevo" element={<ProductoEditar />} /><Route path="/productos/:id/editar" element={<ProductoEditar />} /></>}
       {negocio && <>
         <Route path="/categorias" element={<Categorias />} />
         <Route path="/compras" element={<Compras />} />

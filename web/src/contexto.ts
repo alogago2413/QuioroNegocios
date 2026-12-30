@@ -13,4 +13,4 @@ export const coincide = (donde: string, busca: string) => { const d = sinTildes(
 export const fechaTexto = (iso: string) => iso.split('-').reverse().join('/');
 export const cuando = (iso: string | null) => (iso ? new Date(iso).toLocaleString('es-CR', { dateStyle: 'medium', timeStyle: 'short' }) : 'Nunca');
 /** «1 factura», «3 facturas». */
-export const contar = (n: number, uno: string) => `${n} ${uno}${n === 1 ? '' : 's'}`;
+export const contar = (n: number, uno: string, varios = `${uno}s`) => `${n} ${n === 1 ? uno : varios}`;

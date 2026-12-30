@@ -11,7 +11,7 @@ import { Borrar } from '../ui/borrar.tsx';
 import { Volver } from '../ui/negocio.tsx';
 import { Desglose, Letras, porcentaje } from '../ui/producto.tsx';
 
-const TIPO: Record<string, string> = { inicial: 'Inventario inicial', compra: 'Compra', venta: 'Venta', ajuste: 'Ajuste', anula_venta: 'Factura anulada', anula_compra: 'Compra anulada' };
+const TIPO: Record<string, string> = { inicial: 'Inventario inicial', compra: 'Compra', venta: 'Venta', ajuste: 'Ajuste', anula_venta: 'Factura anulada', anula_compra: 'Compra anulada', devolucion: 'Devolución', anula_devolucion: 'Devolución anulada' };
 export default function ProductoPagina() {
   const { id } = useParams();
   const { empresa, admin, veCostos } = usarNegocio();

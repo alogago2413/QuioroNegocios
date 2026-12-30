@@ -7,8 +7,8 @@ import { usar } from '../api.ts';
 import { CampoMonto, Carga, Dinero, Encabezado, Vacio } from '../ui/base.tsx';
 import { CampoFecha } from '../ui/fecha.tsx';
 
-interface Caja { lista: { clase: 'venta' | 'prima' | 'abono' | 'gasto' | 'ingreso' | 'pago'; id: number; nombre: string; detalle: string; medio: Medio; monto: number }[]; medios: { medio: Medio; entra: number; sale: number }[]; credito: number }
-const CLASE = { venta: 'Venta', prima: 'Prima', abono: 'Abono', gasto: 'Gasto', ingreso: 'Ingreso', pago: 'Pago a proveedor' } as const;
+interface Caja { lista: { clase: 'venta' | 'prima' | 'abono' | 'gasto' | 'ingreso' | 'pago' | 'devolucion'; id: number; nombre: string; detalle: string; medio: Medio; monto: number }[]; medios: { medio: Medio; entra: number; sale: number }[]; credito: number }
+const CLASE = { venta: 'Venta', prima: 'Prima', abono: 'Abono', gasto: 'Gasto', ingreso: 'Ingreso', pago: 'Pago a proveedor', devolucion: 'Devolución' } as const;
 /** Cuánto efectivo debería haber en la gaveta. No se guarda: es una calculadora para cuadrar. */
 function Cuadre({ movido }: { movido: number }) {
   const [fondo, setFondo] = useState(0);
@@ -26,7 +26,7 @@ export default function CajaPagina() {
     <>
       <Encabezado titulo="Caja del día" bajada="El dinero que entró y salió de verdad, por forma de pago."><button type="button" className="icono" aria-label="Día anterior" onClick={() => setDia(sumarDias(dia, -1))}><ChevronLeft size={19} /></button><CampoFecha aria-label="Día" required valor={dia} cambiar={(f) => f && setDia(f)} /><button type="button" className="icono" aria-label="Día siguiente" disabled={dia >= hoy()} onClick={() => setDia(sumarDias(dia, 1))}><ChevronRight size={19} /></button></Encabezado>
       {!d ? <Carga error={error} /> : <>
-        <div className="kpis"><div data-tono="heroe"><span className="rot">Quedó</span><span className="valor"><Dinero v={entra - sale} /></span></div><div data-tono="entra"><span className="rot">Entró</span><span className="valor"><Dinero v={entra} /></span></div><div data-tono="sale"><span className="rot">Salió</span><span className="valor"><Dinero v={sale} /></span></div><div data-tono="info"><span className="rot">Vendido a crédito</span><span className="valor"><Dinero v={d.credito} /></span><small>No entra en la caja</small></div></div>
+        <div className="kpis"><div data-tono="heroe"><span className="rot">Quedó</span><span className="valor"><Dinero v={entra - sale} /></span></div><div data-tono="entra"><span className="rot">Entró</span><span className="valor"><Dinero v={entra} /></span></div><div data-tono="sale"><span className="rot">Salió</span><span className="valor"><Dinero v={sale} /></span></div><div data-tono="info"><span className="rot">{d.credito < 0 ? 'Devuelto de lo fiado' : 'Vendido a crédito'}</span><span className="valor"><Dinero v={Math.abs(d.credito)} /></span><small>No entra en la caja</small></div></div>
         <div className="dos"><section className="panel"><h2>Movimientos</h2>{d.lista.length === 0 ? <Vacio titulo="No hubo movimientos este día" /> : <ul className="lista">{d.lista.map((x, i) => {
           const a = x.clase === 'pago' ? `/compras/${x.id}` : x.clase === 'gasto' || x.clase === 'ingreso' ? '/gastos' : `/ventas/${x.id}`;
           return <li key={i}><Link className="crece sin-estilo" to={a}><b>{x.nombre}</b><small>{[CLASE[x.clase], x.detalle, MEDIOS[x.medio]].filter(Boolean).join(', ')}</small></Link><Dinero v={x.monto} tono="auto" /></li>;

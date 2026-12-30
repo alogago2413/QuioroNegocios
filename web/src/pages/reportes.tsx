@@ -12,7 +12,7 @@ import { Barras, esteMes, Fechas } from '../ui/negocio.tsx';
 
 interface Grupo { nombre: string; total: number; cuantas?: number }
 interface Iva { tasa: number; base: number; impuesto: number }
-interface Reporte { ventas: { cuantas: number; total: number; neto: number; impuesto: number; costo: number; descuento: number; credito: number }; gastos: number; ingresos: number; utilidad: number; productos: { id: number; nombre: string; unidad: string; cantidad: number; total: number; ganancia: number }[]; categorias: Grupo[]; vendedores: Grupo[]; gastos_categoria: Grupo[]; iva_ventas: Iva[]; iva_compras: Iva[]; inventario: { productos: number; costo: number; venta: number };
+interface Reporte { ventas: { cuantas: number; total: number; neto: number; impuesto: number; costo: number; descuento: number; credito: number; devuelto: number }; gastos: number; ingresos: number; utilidad: number; productos: { id: number; nombre: string; unidad: string; cantidad: number; total: number; ganancia: number }[]; categorias: Grupo[]; vendedores: Grupo[]; gastos_categoria: Grupo[]; iva_ventas: Iva[]; iva_compras: Iva[]; inventario: { productos: number; costo: number; venta: number };
   evolucion: { mes: string; ventas: number; utilidad: number }[]; anterior: { total: number; utilidad: number }; semana: { dia: number; total: number; cuantas: number }[];
   pronto: { id: number; nombre: string; unidad: string; existencia: number; vendido: number; dias: number; comprar: number }[]; quietos: { id: number; nombre: string; unidad: string; existencia: number; valor: number }[] }
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
@@ -44,7 +44,7 @@ export default function Reportes() {
       {!d ? <Carga error={error} /> : <>
         <div className="kpis">
           <div data-tono="heroe"><span className="rot">{d.utilidad < 0 ? 'Pérdida' : 'Ganancia'}</span><span className="valor"><Dinero v={d.utilidad} /></span><small>{d.ventas.neto > 0 && `${Math.round(d.utilidad / d.ventas.neto * 100)} % de lo vendido sin IVA`}</small></div>
-          <div data-tono="entra"><span className="rot">Ventas</span><span className="valor"><Dinero v={d.ventas.total} /></span><small>{contar(d.ventas.cuantas, 'factura')}, <Dinero v={d.ventas.credito} /> a crédito</small></div>
+          <div data-tono="entra"><span className="rot">Ventas</span><span className="valor"><Dinero v={d.ventas.total} /></span><small>{contar(d.ventas.cuantas, 'factura')}, <Dinero v={d.ventas.credito} /> a crédito{d.ventas.devuelto > 0 && <>. Ya sin <Dinero v={d.ventas.devuelto} /> devueltos</>}</small></div>
           <div data-tono="sale"><span className="rot">Gastos</span><span className="valor"><Dinero v={d.gastos} /></span></div>
           <div data-tono="info"><span className="rot">Promedio por factura</span><span className="valor"><Dinero v={d.ventas.cuantas ? Math.round(d.ventas.total / d.ventas.cuantas) : 0} /></span></div>
         </div>

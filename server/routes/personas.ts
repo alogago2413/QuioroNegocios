@@ -26,7 +26,7 @@ clientes.get('/:id', async (c) => {
   const deben = await cartera(db, e, hoy(), x.id);
   return c.json({
     ...x, saldo: deben.reduce((t, v) => t + v.saldo, 0), vencido: deben.reduce((t, v) => t + v.vencido, 0), deben,
-    ventas: await db.todos('SELECT id, numero, fecha, tipo, total, saldo, anulada FROM ventas WHERE empresa_id = ? AND cliente_id = ? ORDER BY fecha DESC, id DESC LIMIT 200', [e, x.id]),
+    ventas: await db.todos('SELECT id, numero, fecha, tipo, total, saldo, anulada, devuelve_id FROM ventas WHERE empresa_id = ? AND cliente_id = ? ORDER BY fecha DESC, id DESC LIMIT 200', [e, x.id]),
     recibos: await db.todos('SELECT id, numero, fecha, monto, medio, anulado FROM recibos WHERE empresa_id = ? AND cliente_id = ? ORDER BY fecha DESC, id DESC LIMIT 200', [e, x.id]),
   });
 });

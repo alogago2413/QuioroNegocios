@@ -6,7 +6,7 @@ import { CompartirPdf } from './compartir-pdf.tsx';
 
 export function VerFactura({ id, numero, cerrar }: { id: number; numero: string; cerrar: () => void }) {
   const { empresa } = usarNegocio();
-  return <CompartirPdf titulo={`Factura ${numero}`} cerrar={cerrar} preparar={async () => { const [m, v] = await Promise.all([import('../pdf.ts'), pedir<Venta>(`/ventas/${id}`)]); return m.pdfFactura(v, empresa); }} />;
+  return <CompartirPdf comprobante titulo={`${numero.startsWith('DEV-') ? 'Devolución' : 'Factura'} ${numero}`} cerrar={cerrar} preparar={async () => { const [m, v] = await Promise.all([import('../pdf.ts'), pedir<Venta>(`/ventas/${id}`)]); return m.pdfFactura(v, empresa); }} />;
 }
 export function VerCotizacion({ q, cerrar }: { q: Cotizacion; cerrar: () => void }) {
   const { empresa } = usarNegocio();
@@ -14,7 +14,7 @@ export function VerCotizacion({ q, cerrar }: { q: Cotizacion; cerrar: () => void
 }
 export function VerRecibo({ id, cerrar }: { id: number; cerrar: () => void }) {
   const { empresa } = usarNegocio();
-  return <CompartirPdf titulo={`Recibo de ${empresa.nombre}`} ventana="Recibo de abono" cerrar={cerrar} preparar={async () => { const [m, r] = await Promise.all([import('../pdf.ts'), pedir<Recibo>(`/cobranza/recibos/${id}`)]); return m.pdfRecibo(r, empresa); }} />;
+  return <CompartirPdf comprobante titulo={`Recibo de ${empresa.nombre}`} ventana="Recibo de abono" cerrar={cerrar} preparar={async () => { const [m, r] = await Promise.all([import('../pdf.ts'), pedir<Recibo>(`/cobranza/recibos/${id}`)]); return m.pdfRecibo(r, empresa); }} />;
 }
 export function VerEstado({ cliente, cerrar }: { cliente: ClienteDetalle; cerrar: () => void }) {
   const { empresa } = usarNegocio();

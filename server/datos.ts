@@ -18,9 +18,9 @@ export async function obtener<T>(q: Consultas, tabla: string, empresa: number, i
   return fila;
 }
 /** Consecutivo propio de cada empresa. Va dentro de la transacción: si algo falla, el número no se gasta. */
-export async function siguiente(t: Consultas, empresa: number, columna: 'sig_factura' | 'sig_recibo' | 'sig_compra' | 'sig_cotizacion'): Promise<string> {
+export async function siguiente(t: Consultas, empresa: number, columna: 'sig_factura' | 'sig_recibo' | 'sig_compra' | 'sig_cotizacion' | 'sig_devolucion'): Promise<string> {
   const f = await t.uno<{ n: number; prefijo: string }>(`UPDATE empresas SET ${columna} = ${columna} + 1 WHERE id = ? RETURNING ${columna} - 1 n, prefijo`, [empresa]);
-  return `${{ sig_factura: f!.prefijo, sig_recibo: 'R-', sig_compra: 'C-', sig_cotizacion: 'COT-' }[columna]}${String(f!.n).padStart(6, '0')}`;
+  return `${{ sig_factura: f!.prefijo, sig_recibo: 'R-', sig_compra: 'C-', sig_cotizacion: 'COT-', sig_devolucion: 'DEV-' }[columna]}${String(f!.n).padStart(6, '0')}`;
 }
 /** Texto para buscar con LIKE, sin comodines de quien escribe. */
 export const parecido = (t: string): string => `%${t.trim().replace(/[\\%_]/g, '\\$&')}%`;

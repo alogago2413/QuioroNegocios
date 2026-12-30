@@ -5,7 +5,7 @@ import { ErrorApi } from './errores.ts';
 import type { Usuario } from './seguridad.ts';
 
 export interface Producto { id: number; codigo: string; barras: string; nombre: string; categoria_id: number; unidad: string; precio: number; costo: number; tasa: number; inventario: number; existencia: number; minimo: number; activo: number; nota: string }
-export type TipoMovimiento = 'inicial' | 'compra' | 'venta' | 'ajuste' | 'anula_venta' | 'anula_compra';
+export type TipoMovimiento = 'inicial' | 'compra' | 'venta' | 'ajuste' | 'anula_venta' | 'anula_compra' | 'devolucion' | 'anula_devolucion';
 
 /** Única puerta para cambiar la existencia: la actualiza y deja el movimiento. Va siempre dentro de una transacción. */
 export async function mover(t: Consultas, empresa: number, u: Usuario, producto_id: number, cantidad: number, tipo: TipoMovimiento, x: { detalle?: string; venta_id?: number; compra_id?: number; negativo?: boolean } = {}): Promise<number> {

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Plus, Tags } from 'lucide-react';
+import { FileSpreadsheet, Plus, Tags } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router';
 import { conUnidad, formatoCantidad, MIL } from '../../../shared/dinero.ts';
 import { gananciaDe } from '../../../shared/negocio.ts';
@@ -34,9 +34,10 @@ export default function Productos() {
     existencia: (a: Producto, b: Producto) => (a.inventario ? a.existencia : Infinity) - (b.inventario ? b.existencia : Infinity) || 0, ganancia: (a: Producto, b: Producto) => (gana(a) ?? Infinity) - (gana(b) ?? Infinity) || 0,
   }[orden]);
   const boton = admin && <Link className="boton primario" to="/productos/nuevo"><Plus size={17} aria-hidden />Producto nuevo</Link>;
+  const subir = admin && <Link className="boton" to="/productos/subir"><FileSpreadsheet size={16} aria-hidden />Subir de Excel</Link>;
   return (
     <>
-      <Encabezado titulo="Productos">{veCostos && <Link className="boton" to="/categorias"><Tags size={16} aria-hidden />Categorías</Link>}{boton}</Encabezado>
+      <Encabezado titulo="Productos">{veCostos && <Link className="boton" to="/categorias"><Tags size={16} aria-hidden />Categorías</Link>}{subir}{boton}</Encabezado>
       {data.length === 0 ? <section className="panel"><Vacio titulo="Todavía no hay productos" accion={boton}>Agregue lo que vende, con su costo, su precio y cuánto tiene.</Vacio></section> : <>
         <div className="kpis">
           <div data-tono="heroe"><span className="rot">Productos activos</span><span className="valor">{activos.length}</span><small>{contados.length} con inventario</small></div>

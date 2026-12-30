@@ -144,6 +144,17 @@ export const MIGRACIONES: string[][] = [[
     cantidad INTEGER NOT NULL, precio INTEGER NOT NULL, descuento INTEGER NOT NULL, tasa INTEGER NOT NULL, impuesto INTEGER NOT NULL, total INTEGER NOT NULL)`,
   'CREATE INDEX ix_cotizacion_lineas ON cotizacion_lineas(cotizacion_id)',
   'CREATE INDEX ix_cotizacion_lineas_producto ON cotizacion_lineas(producto_id)',
+], [
+  // Una devolución es una venta en negativo unida a su factura: así los reportes y la ganancia cuadran solos.
+  // En la factura, `rebajado` es lo que se le quitó a la deuda; en la devolución, `reembolso` es el dinero que se entregó.
+  'ALTER TABLE empresas ADD COLUMN sig_devolucion INTEGER NOT NULL DEFAULT 1',
+  'ALTER TABLE ventas ADD COLUMN devuelve_id INTEGER REFERENCES ventas(id) ON DELETE CASCADE',
+  'ALTER TABLE ventas ADD COLUMN rebajado INTEGER NOT NULL DEFAULT 0',
+  'ALTER TABLE ventas ADD COLUMN reembolso INTEGER NOT NULL DEFAULT 0',
+  "ALTER TABLE ventas ADD COLUMN medio_reembolso TEXT NOT NULL DEFAULT ''",
+  'ALTER TABLE venta_lineas ADD COLUMN linea_id INTEGER REFERENCES venta_lineas(id) ON DELETE CASCADE',
+  'CREATE INDEX ix_ventas_devuelve ON ventas(devuelve_id)',
+  'CREATE INDEX ix_venta_lineas_linea ON venta_lineas(linea_id)',
 ]];
 
 /** Todo lo de una empresa, en el orden en que se puede borrar. */

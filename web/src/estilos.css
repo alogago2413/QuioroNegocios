@@ -290,6 +290,9 @@ select:hover:not(:disabled), .sugerido input:hover { border-color: var(--primari
 
 /* Marca: el nombre de la familia y, debajo, el del producto */
 .logo > span { display: grid; gap: 3px; } .logo small { color: #35c2b3; font: 560 .78rem/1 var(--letra); letter-spacing: .01em; }
+.subir { display: grid; justify-items: center; gap: 12px; padding: 44px 20px; text-align: center; } .subir > svg { color: var(--primario); } .subir p { max-width: 56ch; margin: 0; } .subir .acciones { justify-content: center; margin-top: 6px; }
+.mapa { display: block; } .mapa > summary { cursor: pointer; font-weight: 640; } .mapa > summary small { font-weight: 400; margin-left: 8px; } .mapa-campos { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin-top: 14px; } .relleno { padding: 16px; margin: 0; }
+.devolver .monto { width: 104px; flex: none; } .devolver label { cursor: pointer; }
 .lado-empresa { padding: 0 10px; color: #cfe0e4; font-size: .88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } @media (min-width: 821px) { [data-angosto] .lado-empresa { display: none; } }
 
 /* Tablas de datos: en el teléfono cada fila se lee como una ficha */

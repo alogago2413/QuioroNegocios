@@ -48,6 +48,46 @@ productos.post('/', permitir('admin'), async (c) => {
   });
   return c.json({ id }, 201);
 });
+/** Varios de una vez, desde un archivo. Lo que ya existe se deja como está: subir el mismo archivo otra vez no repite nada. */
+productos.post('/subir', permitir('admin'), async (c) => {
+  const e = c.get('empresa');
+  const { lista } = await leerCuerpo(c, z.object({ lista: z.array(datos.omit({ categoria_id: true, activo: true }).extend({ categoria: texto(60), inicial: cantidad.default(0) })).min(1).max(500) }));
+  const igual = (t: string) => t.toLocaleLowerCase('es');
+  const r = await transaccion(async (t) => {
+    const hay = await t.todos<{ nombre: string; barras: string }>('SELECT nombre, barras FROM productos WHERE empresa_id = ?', [e]);
+    const nombres = new Set(hay.map((p) => igual(p.nombre))), barras = new Set(hay.map((p) => p.barras).filter(Boolean));
+    const nuevos = lista.filter((p) => {
+      if (nombres.has(igual(p.nombre)) || (p.barras && barras.has(p.barras))) return false;
+      nombres.add(igual(p.nombre));
+      if (p.barras) barras.add(p.barras);
+      return true;
+    });
+    const categorias = await t.todos<{ id: number; nombre: string; letras: string; siguiente: number }>('SELECT id, nombre, letras, siguiente FROM categorias WHERE empresa_id = ?', [e]);
+    let creadas = 0;
+    for (const [clave, suyos] of Map.groupBy(nuevos, (p) => igual(p.categoria))) {
+      let k = categorias.find((x) => igual(x.nombre) === clave);
+      if (!k) {
+        const letras = letrasDe(suyos[0]!.categoria, categorias.map((x) => x.letras));
+        k = { id: await insertar(t, 'categorias', e, { nombre: suyos[0]!.categoria, letras }), nombre: suyos[0]!.categoria, letras, siguiente: 1 };
+        categorias.push(k);
+        creadas += 1;
+      }
+      // Todo en pocas consultas: la base en la nube limita cuánto puede durar una transacción.
+      for (let i = 0; i < suyos.length; i += 100) {
+        const grupo = suyos.slice(i, i + 100);
+        await t.correr(`INSERT INTO productos (empresa_id, categoria_id, codigo, nombre, barras, unidad, precio, costo, tasa, inventario, existencia, minimo, nota) VALUES ${grupo.map(() => '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').join(', ')}`,
+          grupo.flatMap((p, n) => [e, k.id, codigoDe(k.letras, k.siguiente + i + n), p.nombre, p.barras, p.unidad, p.precio, p.costo, p.tasa, p.inventario, p.inventario ? p.inicial : 0, p.minimo, p.nota]));
+      }
+      await t.correr('UPDATE categorias SET siguiente = siguiente + ? WHERE id = ? AND empresa_id = ?', [suyos.length, k.id, e]);
+    }
+    // Solo los recién creados tienen existencia sin ningún movimiento.
+    if (nuevos.length) await t.correr(`INSERT INTO movimientos (empresa_id, producto_id, fecha, tipo, cantidad, queda, usuario) SELECT empresa_id, id, ?, 'inicial', existencia, existencia, ? FROM productos p
+      WHERE empresa_id = ? AND existencia <> 0 AND NOT EXISTS (SELECT 1 FROM movimientos m WHERE m.producto_id = p.id)`, [new Date().toISOString(), c.get('usuario').nombre, e]);
+    if (nuevos.length) await auditar(t, c.get('usuario'), 'Subió productos', String(nuevos.length));
+    return { creados: nuevos.length, repetidos: lista.length - nuevos.length, categorias: creadas };
+  });
+  return c.json(r, 201);
+});
 productos.put('/:id', permitir('admin'), async (c) => {
   const e = c.get('empresa');
   const id = idDe(c);

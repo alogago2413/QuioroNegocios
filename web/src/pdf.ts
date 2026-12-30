@@ -75,12 +75,26 @@ export function pdfCotizacion(q: Cotizacion, e: Empresa): Promise<Blob> {
   ]);
 }
 
+/** Se guarda en negativo; en el papel va en positivo. */
+function pdfDevolucion(v: Venta, e: Empresa): Promise<Blob> {
+  const x = { ...v, total: -v.total, subtotal: -v.subtotal, impuesto: -v.impuesto, descuento: 0, lineas: v.lineas.map((l) => ({ ...l, cantidad: -l.cantidad, total: -l.total, descuento: 0 })) };
+  const rebaja = x.total - v.reembolso;
+  return crear(`Devolución ${v.numero}`, [
+    membrete(e, 'Devolución', v.numero, `${fechaLarga(v.fecha)}, ${v.hora}`),
+    ...(v.anulada ? [anulado(v.motivo)] : []),
+    fichas(dato('Cliente', datosCliente(x)), dato('De la factura', v.devuelve?.numero ?? ''), dato('Vendió', v.usuario)),
+    tablaProductos(x),
+    cierre(v.nota, x.impuesto > 0, [...sumas(x), ...(v.reembolso ? [[{ text: `Devuelto en ${MEDIOS[v.medio_reembolso || 'otro'].toLowerCase()}` }, num(v.reembolso)]] : []), ...(rebaja ? [[{ text: 'Rebajado de lo que debía' }, num(rebaja)]] : [])]),
+  ]);
+}
 export function pdfFactura(v: Venta, e: Empresa): Promise<Blob> {
+  if (v.devuelve_id) return pdfDevolucion(v, e);
   const conIva = v.impuesto > 0;
   const formas = [...new Set(v.cobros.filter((x) => !x.recibo_id).map((x) => MEDIOS[x.medio]))].join(', ');
   const totales: TableCell[][] = [
     ...sumas(v),
-    ...(v.tipo === 'credito' && !v.anulada ? [...(v.prima ? [[{ text: 'Prima' }, num(v.prima)]] : []), ...(v.total - v.prima - v.saldo > 0 ? [[{ text: 'Abonado' }, num(v.total - v.prima - v.saldo)]] : []), [{ text: 'Saldo', bold: true }, num(v.saldo, { bold: true, color: v.saldo ? ACENTO : TINTA })]] : []),
+    ...(v.devoluciones.some((d) => !d.anulada) ? [[{ text: 'Devuelto' }, num(-v.devoluciones.reduce((s, d) => s + (d.anulada ? 0 : d.total), 0))]] : []),
+    ...(v.tipo === 'credito' && !v.anulada ? [...(v.prima ? [[{ text: 'Prima' }, num(v.prima)]] : []), ...(v.total - v.prima - v.rebajado - v.saldo > 0 ? [[{ text: 'Abonado' }, num(v.total - v.prima - v.rebajado - v.saldo)]] : []), [{ text: 'Saldo', bold: true }, num(v.saldo, { bold: true, color: v.saldo ? ACENTO : TINTA })]] : []),
   ];
   return crear(`Factura ${v.numero}`, [
     membrete(e, 'Factura', v.numero, `${fechaLarga(v.fecha)}, ${v.hora}`),

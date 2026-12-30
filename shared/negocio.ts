@@ -73,6 +73,13 @@ export function crearCuotas(saldo: number, forma: Forma, cuantas: number, primer
   }));
 }
 export interface CuotaVista extends Cuota { pagado: number; estado: 'pagada' | 'parcial' | 'vencida' | 'pendiente' }
+/** Lo devuelto de una factura a crédito se le quita a sus últimos pagos: los que siguen no cambian. */
+export function rebajarCuotas<T extends Cuota>(cuotas: T[], rebaja: number): T[] {
+  let queda = rebaja;
+  return cuotas.toReversed().map((c) => { const x = Math.min(queda, c.monto); queda -= x; return { ...c, monto: c.monto - x }; }).filter((c) => c.monto > 0).toReversed();
+}
+/** Parte de un monto que toca a `cantidad` de `de`, después de otras `antes`. Por partes o de una vez, siempre suma lo mismo. */
+export const parteDe = (monto: number, de: number, antes: number, cantidad: number): number => Math.round(monto * ((antes + cantidad) / de)) - Math.round(monto * (antes / de));
 /** Lo abonado cubre primero las cuotas más viejas. No se guarda: siempre se calcula. */
 export function estadoCuotas(cuotas: Cuota[], abonado: number, hoy: string): CuotaVista[] {
   let queda = abonado;
