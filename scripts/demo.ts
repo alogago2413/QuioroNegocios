@@ -45,7 +45,7 @@ const cerrada = await empresa('Bazar Luna', '', '', 'Luna', 'Vega', 'luna@negoci
 await sup(`/admin/empresas/${cerrada.id}/estado`, { estado: 'suspendida' }, 'PUT');
 
 const rosa = await entrar(pulperia.clave, pulperia.usuario);
-await rosa('/empresa', { nombre: 'Pulpería La Esquina', cedula: '3-101-000000', telefono: '2222-0000', correo: 'ventas@negocios.test', direccion: 'Heredia, 100 metros norte del parque', como_pagar: 'SINPE Móvil 8888-0000', pie: 'Gracias por su compra.', prefijo: 'F-', cobra_iva: true, vende_sin_existencia: false }, 'PUT');
+await rosa('/empresa', { nombre: 'Pulpería La Esquina', cedula: '3-101-000000', telefono: '2222-0000', correo: 'ventas@negocios.test', direccion: 'Heredia, 100 metros norte del parque', como_pagar: 'SINPE Móvil 8888-0000', pie: 'Gracias por su compra.', prefijo: 'F-', cobra_iva: true, vende_sin_existencia: false, usa_caja: true }, 'PUT');
 const nuevo = await rosa('/empresa/usuarios', { nombre: 'Kevin', apellidos: 'Mora', correo: 'kevin@negocios.test', rol: 'vendedor' });
 const kevin = await entrar(nuevo.clave, nuevo.usuario);
 await rosa('/empresa/usuarios', { nombre: 'Carla', apellidos: 'Solís', correo: 'conta@negocios.test', rol: 'consulta' });
@@ -62,10 +62,12 @@ const LISTA: [string, string, number, number, number, number, number, string?][]
   ['Refresco 2,5 litros', 'Bebidas', 1_150, 1_750, 1300, 85, 12], ['Agua 600 ml', 'Bebidas', 330, 650, 1300, 130, 24], ['Galletas surtidas', 'Snacks', 640, 1_100, 1300, 70, 10], ['Papas tostadas', 'Snacks', 410, 750, 1300, 90, 12],
   ['Detergente 1 kg', 'Limpieza', 1_480, 2_350, 1300, 45, 6], ['Papel higiénico, 4 rollos', 'Limpieza', 1_020, 1_650, 1300, 60, 10], ['Jabón de baño', 'Limpieza', 420, 790, 1300, 75, 10], ['Recarga de teléfono', 'Servicios', 950, 1_000, 0, 0, 0, 'servicio'],
 ];
+const categorias = new Map<string, number>();
+for (const [, nombre] of LISTA) if (!categorias.has(nombre)) categorias.set(nombre, (await rosa('/categorias', { nombre })).id);
 const productos: { id: number; precio: number; costo: number; tasa: number; servicio: boolean; nombre: string }[] = [];
 for (const [i, [nombre, categoria, costo, precio, tasa, inicial, minimo, unidad = 'unidad']] of LISTA.entries()) {
   const servicio = unidad === 'servicio';
-  const { id } = await rosa('/productos', { codigo: String(7_440_000_100 + i * 7), nombre, categoria, unidad, precio: col(precio), costo: col(costo), tasa, inventario: !servicio, inicial: servicio ? 0 : inicial * 8000, minimo: minimo * 1000, activo: true, nota: '' });
+  const { id } = await rosa('/productos', { barras: String(7_440_000_100 + i * 7), nombre, categoria_id: categorias.get(categoria), unidad, precio: col(precio), costo: col(costo), tasa, inventario: !servicio, inicial: servicio ? 0 : inicial * 8000, minimo: minimo * 1000, activo: true, nota: '' });
   productos.push({ id, precio: col(precio), costo: col(costo), tasa, servicio, nombre });
 }
 const persona = async (nombre: string, telefono: string, limite = 0) => (await rosa('/clientes', { nombre, telefono, limite: col(limite) })).id;
