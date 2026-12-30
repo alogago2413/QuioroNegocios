@@ -33,7 +33,7 @@ export default function Inicio() {
       </div>
       <div className="dos">
         <div className="pila">
-          {d.meses && <section className="panel"><h2>Últimos seis meses</h2><Columnas datos={d.meses} series={[{ clave: 'ventas', nombre: 'Ventas', color: 6 }, { clave: 'utilidad', nombre: 'Ganancia', color: 2 }]} /></section>}
+          {d.meses && <section className="panel"><h2>Últimos seis meses</h2><Columnas datos={d.meses} series={[{ clave: 'ventas', nombre: 'Ventas', color: 6 }, { clave: 'utilidad', nombre: 'Ganancia', color: 3 }]} /></section>}
           <section className="panel"><div className="panel-alto"><h2>Últimas facturas</h2><Link to="/ventas">Ver todas</Link></div>
             {d.ultimas.length === 0 ? <p className="suave">Todavía no hay facturas.</p> : <ul className="lista">{d.ultimas.map((v) => <li key={v.id}><Link className="crece sin-estilo" to={`/ventas/${v.id}`}><b>{v.cliente}</b><small>{v.numero}, {v.fecha === hoy() ? v.hora : fechaCorta(v.fecha)}</small></Link><EstadoVenta v={{ ...v, anulada: '' }} /><Dinero v={v.total} /></li>)}</ul>}</section>
         </div>

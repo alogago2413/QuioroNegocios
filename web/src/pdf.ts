@@ -8,7 +8,7 @@ import { MEDIOS, nombreTasa } from '../../shared/negocio.ts';
 import { fechaTexto } from './contexto.ts';
 import type { ClienteDetalle, Empresa, Recibo, Venta } from './tipos.ts';
 
-const TINTA = '#10262d', LINEA = '#d9e2e4', SUAVE = '#5b7078', FONDO = '#f1f6f7', OSCURO = '#0c3440', COBRE = '#a8480f', ROJO = '#b9264a';
+const TINTA = '#12262d', LINEA = '#d9e2e4', SUAVE = '#5b6f77', FONDO = '#eef4f4', OSCURO = '#24414a', ACENTO = '#0b7a75', ROJO = '#b3341f';
 const INTERNO = 'Comprobante interno. No es un comprobante electrónico del Ministerio de Hacienda.';
 /** La letra del documento no trae el símbolo del colón: la moneda se aclara una vez. */
 const plata = (v: number) => formatoDinero(v).replace('₡', '');
@@ -36,7 +36,7 @@ const membrete = (e: Empresa, documento: string, numero: string, abajo: string):
   columns: [
     ...(e.logo ? [{ image: e.logo, fit: [74, 60] as [number, number], width: 84 }] : []),
     { stack: [{ text: e.nombre, bold: true, fontSize: 16 }, { text: datosEmpresa(e), color: SUAVE, fontSize: 8.8, lineHeight: 1.15, margin: [0, 3, 0, 0] }], width: '*' },
-    { stack: [{ text: documento, color: SUAVE, fontSize: 9 }, { text: numero, bold: true, fontSize: 16, color: COBRE }, { text: abajo, fontSize: 9, margin: [0, 3, 0, 0] }], width: 170, alignment: 'right' },
+    { stack: [{ text: documento, color: SUAVE, fontSize: 9 }, { text: numero, bold: true, fontSize: 16, color: ACENTO }, { text: abajo, fontSize: 9, margin: [0, 3, 0, 0] }], width: 170, alignment: 'right' },
   ], margin: [0, 0, 0, 18],
 });
 const anulado = (motivo: string): Content => ({ table: { widths: ['*'], body: [[{ text: `ANULADA${motivo ? `. ${motivo}` : ''}`, bold: true, color: ROJO, alignment: 'center', fillColor: '#fdeaee', margin: [0, 5, 0, 5] }]] }, layout: 'noBorders', margin: [0, 0, 0, 12] });
@@ -50,7 +50,7 @@ export function pdfFactura(v: Venta, e: Empresa): Promise<Blob> {
     ...(conDescuento ? [[{ text: 'Descuento ya aplicado' }, num(v.descuento)]] : []),
     ...(conIva ? [[{ text: 'Subtotal sin IVA' }, num(v.subtotal)], [{ text: 'IVA' }, num(v.impuesto)]] : []),
     [{ text: 'Total en colones', bold: true, fontSize: 12 }, num(v.total, { bold: true, fontSize: 13 })],
-    ...(v.tipo === 'credito' && !v.anulada ? [...(v.prima ? [[{ text: 'Prima' }, num(v.prima)]] : []), ...(v.total - v.prima - v.saldo > 0 ? [[{ text: 'Abonado' }, num(v.total - v.prima - v.saldo)]] : []), [{ text: 'Saldo', bold: true }, num(v.saldo, { bold: true, color: v.saldo ? COBRE : TINTA })]] : []),
+    ...(v.tipo === 'credito' && !v.anulada ? [...(v.prima ? [[{ text: 'Prima' }, num(v.prima)]] : []), ...(v.total - v.prima - v.saldo > 0 ? [[{ text: 'Abonado' }, num(v.total - v.prima - v.saldo)]] : []), [{ text: 'Saldo', bold: true }, num(v.saldo, { bold: true, color: v.saldo ? ACENTO : TINTA })]] : []),
   ];
   return crear(`Factura ${v.numero}`, [
     membrete(e, 'Factura', v.numero, `${fechaLarga(v.fecha)}, ${v.hora}`),

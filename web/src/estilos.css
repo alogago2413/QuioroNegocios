@@ -1,13 +1,13 @@
-/* Caudal Negocios. Petróleo de la familia Caudal, con cobre para las acciones. Todo sale de los tokens. */
+/* Caudal Negocios. Los mismos colores de Caudal Finanzas. Todo sale de los tokens. */
 :root {
   color-scheme: light;
   --letra: 'Hanken Grotesk Variable', system-ui, sans-serif;
   --fondo: #f3f7f8; --lado: #0c3440; --sup: #ffffff; --sup2: #f1f6f7; --linea: #dfe8ea; --linea2: #bccdd1;
   --tinta: #10262d; --tinta2: #3c545c; --tinta3: #5b7078;
-  --primario: #a8480f; --primario-2: #87380a; --primario-suave: #fbe9de; --sobre-primario: #ffffff;
-  --heroe: linear-gradient(120deg, #0c3440, #0b6a6c); --sobre-heroe: #ffffff;
+  --primario: #0b7a75; --primario-2: #08625e; --primario-suave: #dcf0ee; --sobre-primario: #ffffff;
+  --heroe: linear-gradient(120deg, #0b7a75, #0c5566); --sobre-heroe: #ffffff;
   --positivo: #0b7349; --positivo-suave: #e0f4e9; --negativo: #b9264a; --negativo-suave: #fdeaee; --aviso: #875006; --aviso-suave: #fdf0d2;
-  --entra: #e2f5ea; --sale: #fce8ea; --ahorro: #ebe6fb; --info: #e1effb;
+  --entra: #e2f5ea; --sale: #fdebe2; --ahorro: #ebe6fb; --info: #e1effb;
   --c0: #7b7f8a; --c1: #3247d9; --c2: #ee7a22; --c3: #1a9a68; --c4: #d8b012; --c5: #d63a5b; --c6: #0e8fb8; --c7: #8a4fd0;
   --radio: 12px; --radio-2: 8px; --sombra-2: 0 16px 48px rgb(0 0 0 / .18), 0 2px 8px rgb(0 0 0 / .08);
 }
@@ -15,10 +15,10 @@
   color-scheme: dark;
   --fondo: #0c1a20; --lado: #081419; --sup: #13262e; --sup2: #1a303a; --linea: #233c46; --linea2: #3d5a65;
   --tinta: #eef6f7; --tinta2: #bdd0d5; --tinta3: #93abb2;
-  --primario: #f2a266; --primario-2: #f7bd90; --primario-suave: #43301f; --sobre-primario: #2b1303;
+  --primario: #35c2b3; --primario-2: #5fd6c9; --primario-suave: #17414a; --sobre-primario: #04211f;
   --heroe: linear-gradient(120deg, #0b6f6a, #0d4a5a); --sobre-heroe: #ffffff;
   --positivo: #5cd6a0; --positivo-suave: #143a31; --negativo: #ff8ba3; --negativo-suave: #43232f; --aviso: #f3c266; --aviso-suave: #3b3220;
-  --entra: #143a31; --sale: #41252e; --ahorro: #2b2a4d; --info: #17384f;
+  --entra: #143a31; --sale: #41291f; --ahorro: #2b2a4d; --info: #17384f;
   --c0: #85858f; --c1: #6b80f5; --c2: #d96a18; --c3: #1f9e6c; --c4: #b8940a; --c5: #e0506f; --c6: #2aa6cf; --c7: #9a5fe0;
   --sombra-2: 0 16px 48px rgb(0 0 0 / .6);
 } }
@@ -26,10 +26,10 @@
   color-scheme: dark;
   --fondo: #0c1a20; --lado: #081419; --sup: #13262e; --sup2: #1a303a; --linea: #233c46; --linea2: #3d5a65;
   --tinta: #eef6f7; --tinta2: #bdd0d5; --tinta3: #93abb2;
-  --primario: #f2a266; --primario-2: #f7bd90; --primario-suave: #43301f; --sobre-primario: #2b1303;
+  --primario: #35c2b3; --primario-2: #5fd6c9; --primario-suave: #17414a; --sobre-primario: #04211f;
   --heroe: linear-gradient(120deg, #0b6f6a, #0d4a5a); --sobre-heroe: #ffffff;
   --positivo: #5cd6a0; --positivo-suave: #143a31; --negativo: #ff8ba3; --negativo-suave: #43232f; --aviso: #f3c266; --aviso-suave: #3b3220;
-  --entra: #143a31; --sale: #41252e; --ahorro: #2b2a4d; --info: #17384f;
+  --entra: #143a31; --sale: #41291f; --ahorro: #2b2a4d; --info: #17384f;
   --c0: #85858f; --c1: #6b80f5; --c2: #d96a18; --c3: #1f9e6c; --c4: #b8940a; --c5: #e0506f; --c6: #2aa6cf; --c7: #9a5fe0;
   --sombra-2: 0 16px 48px rgb(0 0 0 / .6);
 }
@@ -59,12 +59,12 @@ button { cursor: pointer; } button:disabled { cursor: default; opacity: .5; }
 .lado { position: sticky; top: 0; height: 100dvh; padding: 16px 10px 10px; display: flex; flex-direction: column; gap: 12px; background: var(--lado); border-right: 1px solid var(--linea); }
 .lado-alto { display: flex; justify-content: space-between; align-items: center; padding: 0 8px; }
 .logo { display: inline-flex; align-items: center; gap: 9px; font: 680 1.15rem/1 var(--letra); letter-spacing: -.025em; }
-.logo { color: #fff; } .logo rect { fill: #f2a266; } .logo path { fill: none; stroke: #06303a; stroke-width: 6; stroke-linecap: round; } .logo .b { opacity: .5; }
+.logo { color: #fff; } .logo rect { fill: #35c2b3; } .logo path { fill: none; stroke: #06303a; stroke-width: 6; stroke-linecap: round; } .logo .b { opacity: .5; }
 .lado nav { display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / .22) transparent; }
 .lado nav h2 { padding: 0 10px 3px; font: 500 .82rem/1.3 var(--letra); color: #8fb3bb; }
 .lado :is(nav, .lado-pie) :is(a, button) { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 32px; padding: 4px 10px; border: 0; background: none; text-align: left; font-size: .95rem; border-radius: var(--radio-2); color: #cfe0e4; text-decoration: none; font-weight: 500; }
 .lado :is(nav, .lado-pie) a span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .lado :is(a, button) svg { flex: none; }
-.lado :is(nav, .lado-pie) svg { color: #f0b286; } .lado :is(nav, .lado-pie) :is(a, button):hover { background: rgb(255 255 255 / .08); } .lado :is(nav, .lado-pie) a.active { background: #f2a266; color: #2b1303; font-weight: 640; } .lado :is(nav, .lado-pie) a.active svg { color: inherit; } .lado :focus-visible { outline-color: #fff; } .lado .boton.primario { background: #fff; border-color: #fff; color: #0c3440; } .lado .boton.primario:hover { background: #fbe9de; } .lado .icono { color: #fff; }
+.lado :is(nav, .lado-pie) svg { color: #7fc9c4; } .lado :is(nav, .lado-pie) :is(a, button):hover { background: rgb(255 255 255 / .08); } .lado :is(nav, .lado-pie) a.active { background: #35c2b3; color: #04252b; font-weight: 640; } .lado :is(nav, .lado-pie) a.active svg { color: inherit; } .lado :focus-visible { outline-color: #fff; } .lado .boton.primario { background: #fff; border-color: #fff; color: #0c3440; } .lado .boton.primario:hover { background: #dcf0ee; } .lado .icono { color: #fff; }
 .contador { font-style: normal; margin-left: auto; min-width: 21px; padding: 0 6px; border-radius: 20px; background: #c8401c; color: #fff; font-size: .8rem; font-weight: 640; text-align: center; }
 .lado-pie { padding-top: 8px; border-top: 1px solid rgb(255 255 255 / .14); }
 @media (min-width: 821px) {
@@ -108,7 +108,7 @@ button.enlace { border: 0; background: none; padding: 0; font-weight: 560; text-
 .guia { stroke: var(--linea); } .eje { stroke: var(--linea2); } .mira { stroke: var(--linea2); }
 .linea { fill: none; stroke: var(--primario); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; } .prevista { stroke-dasharray: 2 6; }
 .agua { fill: var(--primario); opacity: .16; } .agua.tenue { opacity: .07; } .nudo { fill: var(--primario); stroke: var(--sup); stroke-width: 2; }
-.dia-barra { fill: var(--c2); }
+.dia-barra { fill: var(--primario); }
 .globo { position: absolute; top: 0; transform: translateX(-50%); display: flex; flex-direction: column; max-width: 230px; padding: 7px 11px; border-radius: var(--radio-2); background: var(--tinta); color: var(--sup); font-size: .82rem; line-height: 1.4; pointer-events: none; white-space: nowrap; z-index: 2; } .globo b { font-size: .95rem; } .globo span { overflow: hidden; text-overflow: ellipsis; }
 .columna { fill: var(--k); } .leyenda { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .88rem; color: var(--tinta2); margin-bottom: 8px; } .leyenda i, .punto { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--k); margin-right: 7px; flex: none; } .punto { margin: 0; }
 
@@ -169,7 +169,7 @@ table { width: 100%; border-collapse: collapse; } th, td { padding: 8px 6px; tex
 .carga { display: flex; justify-content: center; gap: 7px; padding: 80px 0; } .carga span { width: 8px; height: 8px; border-radius: 50%; background: var(--tinta3); animation: latir 1s ease-in-out infinite; } .carga span:nth-child(2) { animation-delay: .12s; } .carga span:nth-child(3) { animation-delay: .24s; } @keyframes latir { 50% { opacity: .2; } }
 
 /* Acceso */
-.acceso { min-height: 100dvh; display: grid; grid-template-columns: 1fr 1fr; background: var(--sup); } .acceso-arte { position: relative; overflow: hidden; background: linear-gradient(150deg, #0b6a6c, #0c3440 65%); color: #fff; padding: 40px 48px; display: flex; flex-direction: column; justify-content: space-between; gap: 40px; } .acceso-arte p { font: 600 clamp(1.7rem, 2.6vw, 2.5rem)/1.15 var(--letra); letter-spacing: -.03em; max-width: 18ch; } .acceso-arte > svg { width: 100%; height: 38%; overflow: visible; } .acceso-arte > svg path { fill: none; stroke: #fff; stroke-width: 2; vector-effect: non-scaling-stroke; } .acceso-arte > svg .guia { stroke: rgb(255 255 255 / .16); stroke-width: 1; } .acceso-arte > svg .prevista { stroke-dasharray: 2 7; stroke-linecap: round; }
+.acceso { min-height: 100dvh; display: grid; grid-template-columns: 1fr 1fr; background: var(--sup); } .acceso-arte { position: relative; overflow: hidden; background: linear-gradient(150deg, #0b7a75, #0c3440 70%); color: #fff; padding: 40px 48px; display: flex; flex-direction: column; justify-content: space-between; gap: 40px; } .acceso-arte p { font: 600 clamp(1.7rem, 2.6vw, 2.5rem)/1.15 var(--letra); letter-spacing: -.03em; max-width: 18ch; } .acceso-arte > svg { width: 100%; height: 38%; overflow: visible; } .acceso-arte > svg path { fill: none; stroke: #fff; stroke-width: 2; vector-effect: non-scaling-stroke; } .acceso-arte > svg .guia { stroke: rgb(255 255 255 / .16); stroke-width: 1; } .acceso-arte > svg .prevista { stroke-dasharray: 2 7; stroke-linecap: round; }
 .acceso-forma { display: grid; place-items: center; padding: 40px 28px; } .acceso-forma > div { width: min(370px, 100%); display: grid; gap: 14px; } .acceso-forma .cuerpo { padding: 8px 0 18px; overflow: visible; } .acceso-forma footer .boton { width: 100%; min-height: 46px; } .cambio { text-align: center; }
 
 
@@ -282,7 +282,7 @@ select:hover:not(:disabled), .sugerido input:hover { border-color: var(--primari
 @media (max-width: 820px) { .lista li { flex-wrap: wrap; } .lista .crece { flex-basis: 110px; } .lista li > .boton.chico { margin-left: auto; } }
 
 /* Marca: el nombre de la familia y, debajo, el del producto */
-.logo > span { display: grid; gap: 3px; } .logo small { color: #f2a266; font: 600 .74rem/1 var(--letra); letter-spacing: .02em; }
+.logo > span { display: grid; gap: 3px; } .logo small { color: #35c2b3; font: 600 .74rem/1 var(--letra); letter-spacing: .02em; }
 .lado-empresa { padding: 0 10px; color: #cfe0e4; font-size: .88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } @media (min-width: 821px) { [data-angosto] .lado-empresa { display: none; } }
 
 /* Tablas de datos: en el teléfono cada fila se lee como una ficha */
