@@ -4,7 +4,7 @@ import { correoOpcional, opcional, si, texto } from '../campos.ts';
 import { db, transaccion } from '../db.ts';
 import { ErrorApi, idDe, leerCuerpo } from '../errores.ts';
 import { auditar, permitir, type Entorno } from '../seguridad.ts';
-import { cambiarUsuario, insertarUsuario, invitar, usuarioCambios, usuarioDe, usuarioNuevo, usuariosDe } from '../usuarios.ts';
+import { cambiarUsuario, crearTemporal, entregarTemporal, insertarUsuario, renovarTemporal, usuarioCambios, usuarioDe, usuarioNuevo, usuariosDe } from '../usuarios.ts';
 
 /** Datos, usuarios y bitácora de la propia empresa. Solo para su administrador. */
 export const empresa = new Hono<Entorno>();
@@ -37,16 +37,16 @@ empresa.get('/usuarios', async (c) => c.json(await usuariosDe(c.get('empresa')))
 empresa.post('/usuarios', async (c) => {
   const e = c.get('empresa');
   const d = await leerCuerpo(c, usuarioNuevo);
-  const id = await transaccion(async (t) => { const n = await insertarUsuario(t, e, d); await auditar(t, c.get('usuario'), 'Creó un usuario', d.correo); return n; });
-  return c.json(await invitar(id, d.correo, await nombreEmpresa(e)), 201);
+  const temporal = await crearTemporal(c.get('usuario'));
+  const id = await transaccion(async (t) => { const n = await insertarUsuario(t, e, d, temporal); await auditar(t, c.get('usuario'), 'Creó un usuario', d.correo); return n; });
+  return c.json(await entregarTemporal(id, d.correo, await nombreEmpresa(e), temporal.clave), 201);
 });
 empresa.put('/usuarios/:id', async (c) => {
   await cambiarUsuario(c.get('usuario'), await usuarioDe(c.get('empresa'), idDe(c)), await leerCuerpo(c, usuarioCambios));
   return c.json({ ok: true });
 });
-empresa.post('/usuarios/:id/enlace', async (c) => {
+empresa.post('/usuarios/:id/temporal', async (c) => {
   const u = await usuarioDe(c.get('empresa'), idDe(c));
-  await auditar(db, c.get('usuario'), 'Generó un enlace para cambiar la contraseña', u.correo);
-  return c.json(await invitar(u.id, u.correo, await nombreEmpresa(c.get('empresa'))), 201);
+  return c.json(await renovarTemporal(c.get('usuario'), u, await nombreEmpresa(c.get('empresa'))), 201);
 });
 empresa.get('/bitacora', async (c) => c.json(await db.todos('SELECT id, fecha, actor, accion, detalle FROM auditoria WHERE empresa_id = ? ORDER BY id DESC LIMIT 300', [c.get('empresa')])));

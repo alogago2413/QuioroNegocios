@@ -6,7 +6,7 @@ import { coincide, contar, cuando } from '../contexto.ts';
 import type { Persona } from '../tipos.ts';
 import { Carga, Confirmar, Encabezado, Formulario, Pestanas, Vacio, Ventana, type Campo } from '../ui/base.tsx';
 import { Buscar, Volver } from '../ui/negocio.tsx';
-import { EnlaceClave, Usuarios, type Invitacion } from '../ui/usuarios.tsx';
+import { ClaveTemporal, entregaDe, Usuarios, type Entrega } from '../ui/usuarios.tsx';
 import { Version } from '../ui/version.tsx';
 
 interface EmpresaFila { id: number; nombre: string; cedula: string; telefono: string; correo: string; estado: 'activa' | 'suspendida'; creada: string; usuarios: number; ultimo_ingreso: string | null }
@@ -18,13 +18,13 @@ function Lista() {
   const { data, error } = usar<EmpresaFila[]>('/admin/empresas');
   const accion = usarAccion();
   const [nueva, setNueva] = useState(false);
-  const [enlace, setEnlace] = useState<Invitacion & { id: number } | null>(null);
+  const [entrega, setEntrega] = useState<Entrega & { id: number } | null>(null);
   const [filtro, setFiltro] = useState<'todas' | EmpresaFila['estado']>('todas');
   const [busca, setBusca] = useState('');
   if (!data) return <Carga error={error} />;
   const activas = data.filter((e) => e.estado === 'activa').length;
   const lista = data.filter((e) => (filtro === 'todas' || e.estado === filtro) && coincide(`${e.nombre} ${e.cedula}`, busca));
-  const cerrar = () => { setNueva(false); setEnlace(null); };
+  const cerrar = () => { setNueva(false); setEntrega(null); };
   const boton = <button type="button" className="boton primario" onClick={() => setNueva(true)}><Plus size={17} aria-hidden />Crear empresa</button>;
   return (
     <>
@@ -39,9 +39,9 @@ function Lista() {
         <section className="panel tabla-panel">{lista.length === 0 ? <Vacio titulo="Ninguna empresa coincide" /> : <table className="tabla"><thead><tr><th>Empresa</th><th>Usuarios</th><th>Creada</th><th>Último ingreso</th><th>Estado</th></tr></thead>
           <tbody>{lista.map((e) => <tr key={e.id}><td><Link to={`/empresas/${e.id}`}>{e.nombre}</Link>{e.cedula && <small>{e.cedula}</small>}</td><td data-rot="Usuarios">{e.usuarios}</td><td data-rot="Creada">{new Date(e.creada).toLocaleDateString('es-CR')}</td><td data-rot="Último ingreso">{cuando(e.ultimo_ingreso)}</td><td><EstadoEmpresa estado={e.estado} /></td></tr>)}</tbody></table>}</section></>}
       <Version />
-      {nueva && <Ventana titulo="Crear empresa" cerrar={cerrar}>{enlace ? <><div className="cuerpo"><EnlaceClave {...enlace} /></div><footer><Link className="boton" to={`/empresas/${enlace.id}`}>Ver la empresa</Link><button type="button" className="boton primario" onClick={cerrar}>Listo</button></footer></> : <Formulario boton="Crear empresa" cerrar={cerrar} ocupado={accion.isPending} inicial={{ nombre: '', cedula: '', telefono: '', admin_nombre: '', admin_correo: '' }}
-        campos={[...DATOS, { n: 'admin_nombre', e: 'Quién la administra', t: 'texto', max: 80 }, { n: 'admin_correo', e: 'Correo del administrador', t: 'correo', max: 200, ayuda: 'Con este correo entra. Después puede agregar a los demás usuarios de su empresa.' }]}
-        guardar={(v) => accion.mutate({ ruta: '/admin/empresas', cuerpo: v, listo: 'Empresa creada' }, { onSuccess: (r) => setEnlace({ id: Number(r.id), token: String(r.token), enviado: Boolean(r.enviado), correo: String(v.admin_correo) }) })} />}</Ventana>}
+      {nueva && <Ventana titulo="Crear empresa" cerrar={cerrar}>{entrega ? <><div className="cuerpo"><ClaveTemporal {...entrega} /></div><footer><Link className="boton" to={`/empresas/${entrega.id}`}>Ver la empresa</Link><button type="button" className="boton primario" onClick={cerrar}>Listo</button></footer></> : <Formulario boton="Crear empresa" cerrar={cerrar} ocupado={accion.isPending} inicial={{ nombre: '', cedula: '', telefono: '', admin_nombre: '', admin_correo: '' }}
+        campos={[...DATOS, { n: 'admin_nombre', e: 'Quién la administra', t: 'texto', max: 80 }, { n: 'admin_correo', e: 'Correo del administrador', t: 'correo', max: 200, ayuda: 'Ahí le llega su contraseña temporal. Después puede agregar a los demás usuarios de su empresa.' }]}
+        guardar={(v) => accion.mutate({ ruta: '/admin/empresas', cuerpo: v, listo: 'Empresa creada' }, { onSuccess: (r) => setEntrega({ id: Number(r.id), ...entregaDe(r, String(v.admin_correo)) }) })} />}</Ventana>}
     </>
   );
 }

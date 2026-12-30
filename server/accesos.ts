@@ -3,7 +3,7 @@ import { config } from './config.ts';
 import { db } from './db.ts';
 import { ipDe } from './seguridad.ts';
 
-export type ResultadoAcceso = 'entro' | 'clave' | 'bloqueado' | 'suspendida';
+export type ResultadoAcceso = 'entro' | 'clave' | 'bloqueado' | 'suspendida' | 'vencida';
 const DIAS = 180;
 
 const paises = new Intl.DisplayNames(['es'], { type: 'region' });

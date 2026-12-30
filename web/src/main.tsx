@@ -46,7 +46,7 @@ function App() {
   const { data, error } = usar<Estado>('/acceso/estado');
   if (!data) return <main className="centro"><Carga error={error} /></main>;
   const { usuario, empresa } = data;
-  if (!usuario || (window.location.hash && window.location.pathname === '/restablecer')) return <Acceso estado={data} />;
+  if (!usuario || usuario.temporal || (window.location.hash && window.location.pathname === '/restablecer')) return <Acceso estado={data} />;
   if (!empresa) return (
     <Marco usuario={usuario} empresa={null}><Suspense fallback={<Carga />}><Routes>
       <Route path="/empresas/:id?" element={<Empresas />} />

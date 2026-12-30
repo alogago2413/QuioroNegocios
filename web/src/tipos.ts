@@ -1,5 +1,5 @@
 import type { CuotaVista, Medio, Rol } from '../../shared/negocio.ts';
-export interface Usuario { id: number; correo: string; nombre: string; rol: Rol | 'superadmin'; empresa_id: number | null }
+export interface Usuario { id: number; correo: string; nombre: string; rol: Rol | 'superadmin'; empresa_id: number | null; temporal: number }
 export interface Empresa { nombre: string; cedula: string; telefono: string; correo: string; direccion: string; logo: string; cobra_iva: number; vende_sin_existencia: number; prefijo: string; como_pagar: string; pie: string }
 export interface Estado { usuario: Usuario | null; empresa: Empresa | null; falta_superadmin: boolean; olvido: boolean }
 export interface Producto { id: number; codigo: string; nombre: string; categoria: string; unidad: string; precio: number; costo: number; tasa: number; inventario: number; existencia: number; minimo: number; activo: number; nota: string }

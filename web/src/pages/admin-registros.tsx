@@ -4,8 +4,8 @@ import { coincide, cuando } from '../contexto.ts';
 import { Carga, Encabezado, Pestanas, Vacio } from '../ui/base.tsx';
 import { ListaBitacora, type AccionBitacora } from '../ui/usuarios.tsx';
 
-interface Acceso { id: number; correo: string; nombre: string | null; empresa: string | null; fecha: string; resultado: 'entro' | 'clave' | 'bloqueado' | 'suspendida'; ip: string; lugar: string; equipo: string }
-const RESULTADO = { entro: 'Entró', clave: 'Datos incorrectos', bloqueado: 'Bloqueado', suspendida: 'Suspendida' } as const;
+interface Acceso { id: number; correo: string; nombre: string | null; empresa: string | null; fecha: string; resultado: 'entro' | 'clave' | 'bloqueado' | 'suspendida' | 'vencida'; ip: string; lugar: string; equipo: string }
+const RESULTADO = { entro: 'Entró', clave: 'Datos incorrectos', bloqueado: 'Bloqueado', suspendida: 'Suspendida', vencida: 'Temporal vencida' } as const;
 
 /** Quién intentó entrar, cuándo y desde dónde. */
 export function Accesos() {

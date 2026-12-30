@@ -99,6 +99,9 @@ export const MIGRACIONES: string[][] = [[
     ${id}, ${empresa}, producto_id INTEGER NOT NULL REFERENCES productos(id) ON DELETE CASCADE, fecha TEXT NOT NULL, tipo TEXT NOT NULL, cantidad INTEGER NOT NULL, queda INTEGER NOT NULL,
     detalle TEXT NOT NULL DEFAULT '', venta_id INTEGER REFERENCES ventas(id) ON DELETE CASCADE, compra_id INTEGER REFERENCES compras(id) ON DELETE CASCADE, usuario TEXT NOT NULL)`,
   'CREATE INDEX ix_movimientos ON movimientos(producto_id, id)',
+], [
+  // Hasta cuándo sirve la contraseña temporal. En 0, la contraseña ya la escogió su dueño.
+  'ALTER TABLE usuarios ADD COLUMN clave_temporal INTEGER NOT NULL DEFAULT 0',
 ]];
 
 /** Todo lo de una empresa, en el orden en que se puede borrar. */

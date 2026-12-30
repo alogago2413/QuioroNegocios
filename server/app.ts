@@ -17,7 +17,7 @@ import { empresa } from './routes/empresa.ts';
 import { clientes, proveedores } from './routes/personas.ts';
 import { productos } from './routes/productos.ts';
 import { cobranza, ventas } from './routes/ventas.ts';
-import { exigirEmpresa, exigirSesion, exigirSuperadmin, protegerCsrf, type Entorno } from './seguridad.ts';
+import { exigirClavePropia, exigirEmpresa, exigirSesion, exigirSuperadmin, protegerCsrf, type Entorno } from './seguridad.ts';
 
 export function crearApp() {
   const app = new Hono();
@@ -46,7 +46,7 @@ export function crearApp() {
   const interna = new Hono<Entorno>();
   interna.use('*', protegerCsrf);
   interna.route('/acceso', acceso);
-  interna.use('*', exigirSesion);
+  interna.use('*', exigirSesion, exigirClavePropia);
   interna.use('/admin/*', exigirSuperadmin);
   interna.use('/admin', exigirSuperadmin);
   interna.route('/admin', admin);

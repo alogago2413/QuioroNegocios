@@ -17,9 +17,9 @@ const clave = process.env.DEMO_CLAVE || `Demo-${randomBytes(9).toString('base64u
 /** Todo entra por la API: la demostración cumple las mismas reglas que el uso real. */
 function sesion() {
   let cookie = '';
-  return async (ruta: string, cuerpo: unknown, method = 'POST'): Promise<{ id: number; token: string }> => {
+  return async (ruta: string, cuerpo: unknown, method = 'POST'): Promise<{ id: number; clave: string }> => {
     const r = await app.request(`/api${ruta}`, { method, headers: { 'content-type': 'application/json', 'x-caudal': '1', cookie }, body: JSON.stringify(cuerpo) });
-    const datos = await r.json() as { id: number; token: string; error?: string };
+    const datos = await r.json() as { id: number; clave: string; error?: string };
     if (!r.ok) throw new Error(`${ruta}: ${datos.error}`);
     cookie = r.headers.get('set-cookie')?.split(';')[0] ?? cookie;
     return datos;
@@ -27,10 +27,10 @@ function sesion() {
 }
 const sup = sesion();
 await sup('/acceso/inicial', { codigo: await prepararCodigoInicial(), nombre: 'Administración', correo: 'super@negocios.test', clave, confirmar: clave });
-async function entrar(token: string, correo: string) {
-  await sesion()('/acceso/restablecer', { token, clave, confirmar: clave });
+async function entrar(temporal: string, correo: string) {
   const s = sesion();
-  await s('/acceso/entrar', { correo, clave });
+  await s('/acceso/entrar', { correo, clave: temporal });
+  await s('/acceso/estrenar', { clave, confirmar: clave });
   return s;
 }
 const pulperia = await sup('/admin/empresas', { nombre: 'Pulpería La Esquina', cedula: '3-101-000000', telefono: '2222-0000', admin_nombre: 'Rosa Jiménez', admin_correo: 'rosa@negocios.test' });
@@ -38,9 +38,9 @@ await sup('/admin/empresas', { nombre: 'Ferretería El Tornillo', cedula: '', te
 const cerrada = await sup('/admin/empresas', { nombre: 'Bazar Luna', cedula: '', telefono: '', admin_nombre: 'Luna Vega', admin_correo: 'luna@negocios.test' });
 await sup(`/admin/empresas/${cerrada.id}/estado`, { estado: 'suspendida' }, 'PUT');
 
-const rosa = await entrar(pulperia.token, 'rosa@negocios.test');
+const rosa = await entrar(pulperia.clave, 'rosa@negocios.test');
 await rosa('/empresa', { nombre: 'Pulpería La Esquina', cedula: '3-101-000000', telefono: '2222-0000', correo: 'ventas@negocios.test', direccion: 'Heredia, 100 metros norte del parque', como_pagar: 'SINPE Móvil 8888-0000', pie: 'Gracias por su compra.', prefijo: 'F-', cobra_iva: true, vende_sin_existencia: false }, 'PUT');
-const kevin = await entrar((await rosa('/empresa/usuarios', { nombre: 'Kevin Mora', correo: 'kevin@negocios.test', rol: 'vendedor' })).token, 'kevin@negocios.test');
+const kevin = await entrar((await rosa('/empresa/usuarios', { nombre: 'Kevin Mora', correo: 'kevin@negocios.test', rol: 'vendedor' })).clave, 'kevin@negocios.test');
 await rosa('/empresa/usuarios', { nombre: 'Contadora', correo: 'conta@negocios.test', rol: 'consulta' });
 
 let semilla = 11;
