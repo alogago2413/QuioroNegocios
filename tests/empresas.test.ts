@@ -30,7 +30,7 @@ describe('acceso', () => {
     expect((await new Persona().pedir('POST', '/acceso/inicial', { codigo: 'x', nombre: 'X', correo: 'x@prueba.test', clave, confirmar: clave })).estado).toBe(403);
   });
   it('un correo solo puede estar en una empresa', async () => {
-    expect((await b.pedir('POST', '/empresa/usuarios', { nombre: 'X', correo: 'VENDE@prueba.test', rol: 'vendedor' })).estado).toBe(409);
+    expect((await b.pedir('POST', '/empresa/usuarios', { nombre: 'X', apellidos: 'Y', correo: 'VENDE@prueba.test', rol: 'vendedor' })).estado).toBe(409);
   });
 });
 
@@ -51,9 +51,9 @@ describe('superadministrador', () => {
     expect((await sup.pedir('DELETE', `/admin/empresas/${id}`, { nombre: 'Temporal' })).estado).toBe(409);
     await sup.hacer(`/admin/empresas/${id}/estado`, { estado: 'suspendida' }, 'PUT');
     expect((await admin.pedir('GET', '/productos')).estado).toBe(401);
-    expect((await admin.pedir('POST', '/acceso/entrar', { correo: 'temporal@prueba.test', clave })).estado).toBe(403);
+    expect((await admin.pedir('POST', '/acceso/entrar', { usuario: 'admin.mora.temporal', clave })).estado).toBe(403);
     await sup.hacer(`/admin/empresas/${id}/estado`, { estado: 'activa' }, 'PUT');
-    await admin.hacer('/acceso/entrar', { correo: 'temporal@prueba.test', clave });
+    await admin.hacer('/acceso/entrar', { usuario: 'admin.mora.temporal', clave });
     await sup.hacer(`/admin/empresas/${id}/estado`, { estado: 'suspendida' }, 'PUT');
     expect((await sup.pedir('DELETE', `/admin/empresas/${id}`, { nombre: 'Otra' })).estado).toBe(422);
     await sup.hacer(`/admin/empresas/${id}`, { nombre: 'Temporal' }, 'DELETE');

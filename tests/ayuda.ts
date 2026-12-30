@@ -30,9 +30,9 @@ export class Persona {
   async hacer(ruta: string, cuerpo: unknown = {}, metodo = 'POST'): Promise<Json> { const x = await this.pedir(metodo, ruta, cuerpo); expect(x.estado, `${metodo} ${ruta}: ${JSON.stringify(x.datos)}`).toBeLessThan(300); return x.datos; }
 }
 /** Entra con la contraseña temporal y pone la suya, como lo haría la persona. */
-export async function entrarCon(temporal: string, correo: string): Promise<Persona> {
+export async function entrarCon(temporal: string, usuario: string): Promise<Persona> {
   const p = new Persona();
-  await p.hacer('/acceso/entrar', { correo, clave: temporal });
+  await p.hacer('/acceso/entrar', { usuario, clave: temporal });
   await p.hacer('/acceso/estrenar', { clave, confirmar: clave });
   return p;
 }
@@ -44,11 +44,14 @@ export async function superadmin(): Promise<Persona> {
   return jefe;
 }
 export async function crearEmpresa(nombre: string, correo: string): Promise<{ id: number; admin: Persona }> {
-  const r = await (await superadmin()).hacer('/admin/empresas', { nombre, cedula: '', telefono: '', admin_nombre: 'Admin', admin_correo: correo });
-  return { id: r.id, admin: await entrarCon(r.clave, correo) };
+  const sup = await superadmin();
+  const { id } = await sup.hacer('/admin/empresas', { nombre, cedula: '', telefono: '' });
+  const r = await sup.hacer(`/admin/empresas/${id}/usuarios`, { nombre: 'Admin', apellidos: 'Mora', correo, rol: 'admin' });
+  return { id, admin: await entrarCon(r.clave, r.usuario) };
 }
 export async function crearUsuario(admin: Persona, rol: string, correo: string): Promise<Persona> {
-  return entrarCon((await admin.hacer('/empresa/usuarios', { nombre: 'Persona', correo, rol })).clave, correo);
+  const r = await admin.hacer('/empresa/usuarios', { nombre: 'Persona', apellidos: 'Mora', correo, rol });
+  return entrarCon(r.clave, r.usuario);
 }
 export const producto = (x: object = {}) => ({ codigo: '', nombre: 'Arroz', categoria: '', unidad: 'unidad', precio: 113_000, costo: 60_000, tasa: 1300, inventario: true, minimo: 0, activo: true, nota: '', ...x });
 export const venta = (lineas: object[], x: object = {}) => ({ llave: crypto.randomUUID(), tipo: 'contado', medio: 'efectivo', nota: '', lineas, ...x });

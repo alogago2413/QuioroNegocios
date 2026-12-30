@@ -107,6 +107,15 @@ describe('ventas a crédito', () => {
     expect((await a.pedir('POST', '/cobranza', abonar(c, 1, { venta_id: pronto.id }))).estado).toBe(409);
     expect((await a.ver('/cobranza')).filter((v: Json) => v.cliente_id === c).map((v: Json) => v.saldo)).toEqual([35_000]);
   });
+  it('un abono general no adelanta una factura mientras otra se atrasa', async () => {
+    const p = await nuevo(10), c = await cliente();
+    const una = await a.hacer('/ventas', venta([linea(p, 1, 40_000)], { tipo: 'credito', cliente_id: c, forma: 'quincenal', cuotas: 4, primera: sumarDias(hoy(), 3) }));
+    const otra = await a.hacer('/ventas', venta([linea(p, 1, 10_000)], { tipo: 'credito', cliente_id: c, primera: sumarDias(hoy(), 6) }));
+    const v = await a.ver(`/ventas/${una.id}`);
+    expect([v.forma, v.cuotas.length]).toEqual(['quincenal', 4]);
+    await a.hacer('/cobranza', abonar(c, 20_000));
+    expect([(await a.ver(`/ventas/${una.id}`)).saldo, (await a.ver(`/ventas/${otra.id}`)).saldo]).toEqual([30_000, 0]);
+  });
   it('respeta el límite de crédito', async () => {
     const p = await nuevo(10), c = await cliente({ limite: 30_000 });
     const x = (precio: number, prima = 0) => venta([linea(p, 1, precio)], { tipo: 'credito', cliente_id: c, primera: hoy(), prima });
