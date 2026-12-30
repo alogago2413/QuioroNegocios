@@ -234,6 +234,19 @@ describe('dinero', () => {
     expect([r.iva_ventas[0].impuesto, r.iva_compras[0].impuesto]).toEqual([39_000, 7_800]);
     expect((await z.ver('/resumen')).meses.at(-1).ventas + ((await z.ver('/resumen')).meses.at(-2).ventas)).toBe(339_000);
   });
+  it('los reportes comparan con antes y avisan qué comprar', async () => {
+    const { admin: z } = await crearEmpresa('Ritmo', 'ritmo@prueba.test');
+    const p = (await z.hacer('/productos', producto(z, { inicial: 5_000 }))).id;
+    await z.hacer('/ventas', venta([linea(p, 3, 113_000)], { fecha: sumarDias(hoy(), -1) }));
+    await z.hacer('/ventas', venta([linea(p, 1, 113_000)], { fecha: sumarDias(hoy(), -2) }));
+    const r = await z.ver(`/reportes?desde=${sumarDias(hoy(), -1)}&hasta=${hoy()}`);
+    expect([r.ventas.total, r.anterior.total, r.anterior.utilidad]).toEqual([339_000, 113_000, 40_000]);
+    expect(r.evolucion).toEqual([{ mes: sumarDias(hoy(), -1), ventas: 339_000, utilidad: 120_000 }, { mes: hoy(), ventas: 0, utilidad: 0 }]);
+    expect(r.semana).toMatchObject([{ dia: new Date(sumarDias(hoy(), -1)).getUTCDay(), total: 339_000 }]);
+    expect(r.pronto).toMatchObject([{ id: p, existencia: 1_000, vendido: 4_000, dias: 7, comprar: 3_000 }]);
+    expect(r.quietos).toEqual([]);
+    expect((await z.ver('/reportes?desde=2025-01-01&hasta=2025-12-31')).evolucion).toHaveLength(12);
+  });
   it('la empresa sin IVA no lo separa', async () => {
     const { admin: z } = await crearEmpresa('Sin IVA', 'siniva@prueba.test');
     await z.hacer('/empresa', { nombre: 'Sin IVA', cedula: '', telefono: '', correo: '', direccion: '', como_pagar: '', pie: '', prefijo: 'T-', cobra_iva: false, vende_sin_existencia: true, usa_caja: true }, 'PUT');
